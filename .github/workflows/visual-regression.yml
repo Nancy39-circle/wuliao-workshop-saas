@@ -1,0 +1,48 @@
+name: Visual Regression
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  visual-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: /Users/nancy/Projects/wuliao-workshop-saas/app
+    env:
+      PLAYWRIGHT_BASE_URL: http://127.0.0.1:3000
+      PLAYWRIGHT_BASE_PORT: 3000
+      PLAYWRIGHT_LOGIN_EMAIL: ${{ secrets.PLAYWRIGHT_LOGIN_EMAIL }}
+      PLAYWRIGHT_LOGIN_PASSWORD: ${{ secrets.PLAYWRIGHT_LOGIN_PASSWORD }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: /Users/nancy/Projects/wuliao-workshop-saas/app/package-lock.json
+
+      - name: Setup Wasp
+        run: |
+          curl -sSL https://get.wasp.sh/installer.sh | sh -s -- -v 0.26.2
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        run: |
+          export PATH="$HOME/.local/bin:/opt/homebrew/opt/node@24/bin:$PATH"
+          if [ -f .wasp/.projectlock ]; then rm .wasp/.projectlock; fi
+          wasp install
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run visual regression
+        run: |
+          export PATH="$HOME/.local/bin:/opt/homebrew/opt/node@24/bin:$PATH"
+          npx playwright test

@@ -1,0 +1,6 @@
+node_modules/
+.wasp/
+playwright-report/
+test-results/
+.env.client
+.env.server
