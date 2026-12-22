@@ -1,6 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
-import { ExternalLink, LoaderCircle, Printer, ShieldCheck } from "lucide-react";
-import { getMyLatestStudioDraft, upsertMyStudioDraft, useAction, useQuery } from "wasp/client/operations";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ExternalLink, FileImage, FileText, LoaderCircle, ShieldCheck } from "lucide-react";
+import {
+  getMyLatestStudioDraft,
+  requestExport,
+  upsertMyStudioDraft,
+  useAction,
+  useQuery,
+} from "wasp/client/operations";
 import { routes } from "wasp/client/router";
 
 import { getLegacyStudioBridge, type StudioDraftData } from "./legacyBridge";
@@ -45,6 +51,32 @@ export function StudioPage() {
   const lastSavedSignatureRef = useRef<string>("");
 
   const saveDraft = useAction(upsertMyStudioDraft);
+  const requestExportAction = useAction(requestExport);
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+
+  const handleServerExport = useCallback(
+    async (format: "png" | "pdf") => {
+      if (isExporting) {
+        return;
+      }
+      setIsExporting(true);
+      setExportError("");
+      try {
+        await requestExportAction({ format });
+        window.location.href = routes.StudioExportsRoute.to;
+      } catch (err) {
+        const message =
+          err && typeof err === "object" && "message" in err
+            ? String((err as { message: unknown }).message)
+            : "导出请求失败，请稍后重试";
+        setExportError(message);
+      } finally {
+        setIsExporting(false);
+      }
+    },
+    [isExporting, requestExportAction],
+  );
   const {
     data: latestDraft,
     isLoading: isDraftLoading,
@@ -163,19 +195,36 @@ export function StudioPage() {
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <Button asChild variant="outline">
-              <a href={LEGACY_STUDIO_PATH} target="_blank" rel="noreferrer">
-                <ExternalLink className="mr-2 h-4 w-4" />
-                新标签打开工具
-              </a>
-            </Button>
-            <Button asChild>
-              <a href={routes.AccountRoute.to}>
-                <Printer className="mr-2 h-4 w-4" />
-                账户设置
-              </a>
-            </Button>
+          <div className="flex flex-col items-start gap-2">
+            {exportError && (
+              <Alert variant="destructive">
+                <AlertDescription>{exportError}</AlertDescription>
+              </Alert>
+            )}
+            <div className="flex flex-wrap gap-3">
+              <Button
+                variant="outline"
+                disabled={isExporting}
+                onClick={() => void handleServerExport("png")}
+              >
+                <FileImage className="mr-2 h-4 w-4" />
+                服务端导出 PNG
+              </Button>
+              <Button disabled={isExporting} onClick={() => void handleServerExport("pdf")}>
+                {isExporting ? (
+                  <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <FileText className="mr-2 h-4 w-4" />
+                )}
+                服务端导出 PDF
+              </Button>
+              <Button asChild variant="outline">
+                <a href={LEGACY_STUDIO_PATH} target="_blank" rel="noreferrer">
+                  <ExternalLink className="mr-2 h-4 w-4" />
+                  新标签打开工具
+                </a>
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -215,7 +264,7 @@ export function StudioPage() {
               </div>
             </div>
             <div className="text-muted-foreground rounded-xl border border-dashed px-4 py-3 text-sm">
-              M4 当前已完成首步边界拆分：legacy 渲染内核已通过 iframe bridge 暴露 `parse / layout / renderer` 能力，供后续服务端导出复用。
+              M5 服务端导出已接入：点上方「服务端导出」后任务进入队列，由服务端统一出图（PDF 分页 A4 / PNG 多页打包 ZIP），在导出历史页下载与重试。渲染内核与预览同源（src/studio/renderer）。
             </div>
             <Separator />
             <div className="bg-background rounded-xl border p-2 shadow-inner">

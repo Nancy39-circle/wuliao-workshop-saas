@@ -10,6 +10,7 @@ import { LandingPage } from "./src/landing-page/LandingPage" with { type: "ref" 
 import { seedMockUsers } from "./src/server/scripts/dbSeeds" with { type: "ref" };
 import { StudioPage } from "./src/studio/StudioPage" with { type: "ref" };
 import { studioSpec } from "./src/studio/studio.wasp";
+import { exportSpec } from "./src/studio/export/export.wasp";
 
 import { adminSpec } from "./src/admin/admin.wasp";
 import { analyticsSpec } from "./src/analytics/analytics.wasp";
@@ -56,5 +57,6 @@ export default app({
     analyticsSpec,
     adminSpec,
     studioSpec,
+    exportSpec,
   ],
 });

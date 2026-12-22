@@ -7,7 +7,7 @@ import type {
 import * as z from "zod";
 import { ensureArgsSchemaOrThrowHttpError } from "../server/validation";
 
-const studioDraftDataSchema = z.object({
+export const studioDraftDataSchema = z.object({
   type: z.enum(["badge", "seat", "pass"]),
   theme: z.string().min(1),
   accent: z.string().min(1),

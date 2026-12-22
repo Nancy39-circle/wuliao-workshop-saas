@@ -48,8 +48,11 @@ async function loadDeterministicDraft(
   type: (typeof scenarios)[number]['type'],
   theme: (typeof scenarios)[number]['theme']
 ) {
+  // 注意：locator.evaluate 回调第一参数是 DOM 元素，传参对象在第二参数
+  // （M2 起误用 ({ type, theme }) => 解构 body 元素导致注入从未生效，
+  //  基线长期录的是同一状态；M5 修复并重录，详见 progress.md）
   await frame.locator('body').evaluate(
-    ({ type, theme }) => {
+    (_body, { type, theme }) => {
       const bridge = (window as Window & {
         __WULIAO_STUDIO__?: {
           SAMPLE?: string;
@@ -81,6 +84,12 @@ async function loadDeterministicDraft(
       });
 
       bridge.rebuild({ silent: true });
+
+      // M5 调试加固：确认注入真正生效（防静默回退默认态）
+      const appliedState = (bridge as { getState: () => { type: string; theme: string; cards: unknown[] } }).getState();
+      if (appliedState.type !== type || appliedState.theme !== theme) {
+        throw new Error(`deterministic draft not applied: state=${appliedState.type}/${appliedState.theme}, want=${type}/${theme}`);
+      }
     },
     { type, theme }
   );

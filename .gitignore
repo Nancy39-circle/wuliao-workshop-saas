@@ -6,3 +6,4 @@ test-results/
 .env.client
 .env.server
 .env.playwright.local
+.data/
