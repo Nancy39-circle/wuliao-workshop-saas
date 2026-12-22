@@ -3,6 +3,8 @@ import { ExternalLink, LoaderCircle, Printer, ShieldCheck } from "lucide-react";
 import { getMyLatestStudioDraft, upsertMyStudioDraft, useAction, useQuery } from "wasp/client/operations";
 import { routes } from "wasp/client/router";
 
+import { getLegacyStudioBridge, type StudioDraftData } from "./legacyBridge";
+
 import { Alert, AlertDescription } from "../client/components/ui/alert";
 import { Button } from "../client/components/ui/button";
 import {
@@ -17,29 +19,6 @@ import { Separator } from "../client/components/ui/separator";
 const LEGACY_STUDIO_PATH = "/legacy/index.html";
 const LEGACY_ORIGIN = typeof window === "undefined" ? "" : window.location.origin;
 const SAVE_DEBOUNCE_MS = 800;
-
-type StudioDraftData = {
-  type: "badge" | "seat" | "pass";
-  theme: string;
-  accent: string;
-  accentCustom: boolean;
-  event: string;
-  sub: string;
-  date: string;
-  showOrg: boolean;
-  showTitle: boolean;
-  showSeat: boolean;
-  showQR: boolean;
-  sourceText: string;
-  fields: string[];
-  cards: Array<{
-    name: string;
-    org: string;
-    title: string;
-    seat: string;
-    no: string;
-  }>;
-};
 
 type StudioDraftPayload = {
   id: string;
@@ -94,6 +73,15 @@ export function StudioPage() {
       },
       LEGACY_ORIGIN || "*",
     );
+  }, []);
+
+  const getLegacyBridge = useCallback(() => {
+    const frameWindow = iframeRef.current?.contentWindow;
+    if (!frameWindow) {
+      return null;
+    }
+
+    return getLegacyStudioBridge(frameWindow);
   }, []);
 
   const flushPendingDraft = useCallback(async () => {
@@ -226,6 +214,9 @@ export function StudioPage() {
                 3. 导出 PNG、打印 PDF、打开交付单
               </div>
             </div>
+            <div className="text-muted-foreground rounded-xl border border-dashed px-4 py-3 text-sm">
+              M4 当前已完成首步边界拆分：legacy 渲染内核已通过 iframe bridge 暴露 `parse / layout / renderer` 能力，供后续服务端导出复用。
+            </div>
             <Separator />
             <div className="bg-background rounded-xl border p-2 shadow-inner">
               <iframe
@@ -233,6 +224,17 @@ export function StudioPage() {
                 title="物料工坊 legacy studio"
                 src={LEGACY_STUDIO_PATH}
                 className="h-[calc(100vh-15rem)] min-h-[900px] w-full rounded-lg border-0 bg-white"
+                onLoad={() => {
+                  const bridge = getLegacyBridge();
+                  if (!bridge) {
+                    return;
+                  }
+
+                  const latest = latestDraft?.data ?? null;
+                  if (latest) {
+                    bridge.applyDraft(latest);
+                  }
+                }}
               />
             </div>
           </CardContent>

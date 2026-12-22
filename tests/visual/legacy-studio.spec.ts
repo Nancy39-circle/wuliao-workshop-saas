@@ -31,9 +31,9 @@ test.describe('legacy studio visual baseline', () => {
       const frame = await getLegacyFrame(page);
 
       await applyDeterministicRuntime(page, frame);
-      await frame.getByRole('button', { name: '载入示例名单' }).click();
-      await frame.locator(`[data-type="${scenario.type}"]`).click();
-      await frame.locator(`[data-theme="${scenario.theme}"]`).click();
+      // 等待 SaaS 壳恢复最近草稿，避免其晚到覆盖下方注入的确定草稿
+      await expect(page.getByText('已恢复最近草稿')).toBeVisible({ timeout: 5000 }).catch(() => {});
+      await loadDeterministicDraft(frame, scenario.type, scenario.theme);
       await frame.locator('body').evaluate(() => window.scrollTo(0, 0));
       await frame.locator('#sheet').scrollIntoViewIfNeeded();
       await waitForStableCanvas(frame.locator('#sheet'));
@@ -42,6 +42,49 @@ test.describe('legacy studio visual baseline', () => {
     });
   }
 });
+
+async function loadDeterministicDraft(
+  frame: FrameLocatorLike,
+  type: (typeof scenarios)[number]['type'],
+  theme: (typeof scenarios)[number]['theme']
+) {
+  await frame.locator('body').evaluate(
+    ({ type, theme }) => {
+      const bridge = (window as Window & {
+        __WULIAO_STUDIO__?: {
+          SAMPLE?: string;
+          applyDraft?: (draft: Record<string, unknown>) => boolean;
+          rebuild?: (options?: { silent?: boolean }) => void;
+        };
+      }).__WULIAO_STUDIO__;
+
+      if (!bridge?.applyDraft || !bridge?.rebuild || !bridge.SAMPLE) {
+        throw new Error('legacy bridge not ready');
+      }
+
+      // 确定草稿：全部取 legacy 页面默认值（不依赖数据库最近草稿），
+      // accent 省略 → applyDraft 回退到 THEMES[theme].accent 主题默认色
+      bridge.applyDraft({
+        type,
+        theme,
+        accentCustom: false,
+        event: '未来大会 2026',
+        sub: 'FUTURE SUMMIT',
+        date: '2026.12.18',
+        showOrg: true,
+        showTitle: true,
+        showSeat: true,
+        showQR: type === 'pass',
+        sourceText: bridge.SAMPLE,
+        fields: [],
+        cards: [],
+      });
+
+      bridge.rebuild({ silent: true });
+    },
+    { type, theme }
+  );
+}
 
 async function login(page: Page, email: string, password: string) {
   await page.goto('/login');
