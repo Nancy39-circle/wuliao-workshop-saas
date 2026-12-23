@@ -7,3 +7,4 @@ test-results/
 .env.server
 .env.playwright.local
 .data/
+demo-output/
