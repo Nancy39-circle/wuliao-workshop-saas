@@ -14,15 +14,21 @@ export const exportSpec: Spec = [
   // M5 内部渲染引擎页：数据仅经 page.evaluate 注入，不接受 URL 参数（见 D15 安全说明）
   route("ExportRenderRoute", "/export-render", page(ExportRenderPage)),
   route("StudioExportsRoute", "/studio/exports", page(ExportsPage, { authRequired: true })),
-  query(getMyExportJobs, { entities: ["User", "ExportJob"] }),
-  action(requestExport, { entities: ["User", "ExportJob", "StudioDraft"] }),
-  action(retryExportJob, { entities: ["User", "ExportJob"] }),
+  query(getMyExportJobs, {
+    entities: ["User", "Team", "Membership", "ExportJob"],
+  }),
+  action(requestExport, {
+    entities: ["User", "Team", "Membership", "ExportJob", "StudioDraft"],
+  }),
+  action(retryExportJob, {
+    entities: ["User", "Team", "Membership", "ExportJob"],
+  }),
   job(runExportJob, {
     executor: "PgBoss",
     entities: ["User", "ExportJob"],
   }),
   api("GET", "/api/exports/:jobId/download", downloadExport, {
-    entities: ["User", "ExportJob"],
+    entities: ["User", "Team", "Membership", "ExportJob"],
     auth: true,
   }),
 ];

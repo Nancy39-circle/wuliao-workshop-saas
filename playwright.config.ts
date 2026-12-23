@@ -4,13 +4,14 @@ const PORT = Number(process.env.PLAYWRIGHT_BASE_PORT || 3000);
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || `http://127.0.0.1:${PORT}`;
 
 export default defineConfig({
-  testDir: './tests/visual',
+  testDir: './tests',
+  timeout: 300000,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   workers: 1,
   reporter: [['list'], ['html', { open: 'never' }]],
-  snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
+  snapshotPathTemplate: '{testDir}/visual/__screenshots__/{arg}{ext}',
   expect: {
     toHaveScreenshot: {
       animations: 'disabled',

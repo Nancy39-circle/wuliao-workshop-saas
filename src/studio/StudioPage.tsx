@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, FileImage, FileText, LoaderCircle, ShieldCheck } from "lucide-react";
+import {
+  ExternalLink,
+  FileImage,
+  FileText,
+  LoaderCircle,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import {
   getMyLatestStudioDraft,
   requestExport,
@@ -10,6 +17,8 @@ import {
 import { routes } from "wasp/client/router";
 
 import { getLegacyStudioBridge, type StudioDraftData } from "./legacyBridge";
+import { TeamRole } from "../teams/roles";
+import { useCurrentTeam } from "../teams/useCurrentTeam";
 
 import { Alert, AlertDescription } from "../client/components/ui/alert";
 import { Button } from "../client/components/ui/button";
@@ -21,6 +30,13 @@ import {
   CardTitle,
 } from "../client/components/ui/card";
 import { Separator } from "../client/components/ui/separator";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../client/components/ui/select";
 
 const LEGACY_STUDIO_PATH = "/legacy/index.html";
 const LEGACY_ORIGIN = typeof window === "undefined" ? "" : window.location.origin;
@@ -50,6 +66,9 @@ export function StudioPage() {
   const pendingDraftRef = useRef<StudioDraftData | null>(null);
   const lastSavedSignatureRef = useRef<string>("");
 
+  const { teams, currentTeam, setCurrentTeam } = useCurrentTeam();
+  const isViewer = currentTeam?.role === TeamRole.Viewer;
+
   const saveDraft = useAction(upsertMyStudioDraft);
   const requestExportAction = useAction(requestExport);
   const [isExporting, setIsExporting] = useState(false);
@@ -57,13 +76,13 @@ export function StudioPage() {
 
   const handleServerExport = useCallback(
     async (format: "png" | "pdf") => {
-      if (isExporting) {
+      if (isExporting || isViewer || !currentTeam) {
         return;
       }
       setIsExporting(true);
       setExportError("");
       try {
-        await requestExportAction({ format });
+        await requestExportAction({ teamId: currentTeam.teamId, format });
         window.location.href = routes.StudioExportsRoute.to;
       } catch (err) {
         const message =
@@ -75,13 +94,16 @@ export function StudioPage() {
         setIsExporting(false);
       }
     },
-    [isExporting, requestExportAction],
+    [isExporting, isViewer, currentTeam, requestExportAction],
   );
   const {
     data: latestDraft,
     isLoading: isDraftLoading,
     refetch: refetchDraft,
-  } = useQuery(getMyLatestStudioDraft);
+  } = useQuery(
+    getMyLatestStudioDraft,
+    currentTeam ? { teamId: currentTeam.teamId } : undefined,
+  );
 
   const latestDraftSignature = useMemo(
     () => (latestDraft ? JSON.stringify(latestDraft.data) : ""),
@@ -121,6 +143,12 @@ export function StudioPage() {
       return;
     }
 
+    // 只读成员：不保存（服务端也会拒绝，这里前置避免无效请求）
+    if (isViewer || !currentTeam) {
+      pendingDraftRef.current = null;
+      return;
+    }
+
     const draft = pendingDraftRef.current;
     const signature = JSON.stringify(draft);
     if (signature === lastSavedSignatureRef.current) {
@@ -129,10 +157,18 @@ export function StudioPage() {
     }
 
     pendingDraftRef.current = null;
-    await saveDraft({ data: draft });
+    await saveDraft({ teamId: currentTeam.teamId, data: draft });
     lastSavedSignatureRef.current = signature;
     await refetchDraft();
-  }, [refetchDraft, saveDraft]);
+  }, [refetchDraft, saveDraft, isViewer, currentTeam]);
+
+  // 切换团队时丢弃未保存的旧团队草稿，避免跨团队串写
+  useEffect(() => {
+    pendingDraftRef.current = null;
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+  }, [currentTeam?.teamId]);
 
   useEffect(() => {
     return () => {
@@ -191,11 +227,45 @@ export function StudioPage() {
                 物料工坊 Studio
               </h1>
               <p className="text-muted-foreground mt-3 max-w-3xl text-base leading-7 sm:text-lg">
-                当前阶段仅验证 SaaS 壳子已接住既有 demo：登录后进入工具，保留熟悉的粘贴名单、切主题、导出与打印路径。
+                粘贴名单、切主题、导出与打印。数据按团队隔离：草稿与导出历史仅当前团队成员可见。
               </p>
             </div>
+            {currentTeam && (
+              <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
+                <Users className="h-4 w-4" />
+                <span>
+                  团队：<span className="text-foreground font-medium">{currentTeam.name}</span>
+                </span>
+                <span className="text-border">·</span>
+                <span>你的角色：{currentTeam.role === TeamRole.Owner ? "所有者" : currentTeam.role === TeamRole.Editor ? "编辑者" : "只读成员"}</span>
+                {teams.length > 1 && (
+                  <Select value={currentTeam.teamId} onValueChange={setCurrentTeam}>
+                    <SelectTrigger className="h-8 w-auto min-w-36">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {teams.map((team) => (
+                        <SelectItem key={team.teamId} value={team.teamId}>
+                          {team.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+                <Button asChild size="sm" variant="outline">
+                  <a href={routes.TeamRoute.to}>团队管理</a>
+                </Button>
+              </div>
+            )}
           </div>
           <div className="flex flex-col items-start gap-2">
+            {isViewer && (
+              <Alert>
+                <AlertDescription>
+                  你是该团队的只读成员：可查看草稿、导出历史并下载产物，但修改不会保存，也无法发起导出。
+                </AlertDescription>
+              </Alert>
+            )}
             {exportError && (
               <Alert variant="destructive">
                 <AlertDescription>{exportError}</AlertDescription>
@@ -204,13 +274,18 @@ export function StudioPage() {
             <div className="flex flex-wrap gap-3">
               <Button
                 variant="outline"
-                disabled={isExporting}
+                disabled={isExporting || isViewer}
+                title={isViewer ? "只读成员不能导出" : undefined}
                 onClick={() => void handleServerExport("png")}
               >
                 <FileImage className="mr-2 h-4 w-4" />
                 服务端导出 PNG
               </Button>
-              <Button disabled={isExporting} onClick={() => void handleServerExport("pdf")}>
+              <Button
+                disabled={isExporting || isViewer}
+                title={isViewer ? "只读成员不能导出" : undefined}
+                onClick={() => void handleServerExport("pdf")}
+              >
                 {isExporting ? (
                   <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
                 ) : (

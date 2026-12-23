@@ -8,6 +8,10 @@ import {
 
 export const studioSpec: Spec = [
   route("StudioRoute", "/studio", page(StudioPage, { authRequired: true })),
-  query(getMyLatestStudioDraft, { entities: ["User", "StudioDraft"] }),
-  action(upsertMyStudioDraft, { entities: ["User", "StudioDraft"] }),
+  query(getMyLatestStudioDraft, {
+    entities: ["User", "Team", "Membership", "StudioDraft"],
+  }),
+  action(upsertMyStudioDraft, {
+    entities: ["User", "Team", "Membership", "StudioDraft", "ExportJob"],
+  }),
 ];

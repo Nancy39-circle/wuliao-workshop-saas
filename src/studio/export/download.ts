@@ -1,4 +1,5 @@
 // M5 导出下载 API（D16）：鉴权后流式返回本地磁盘产物。
+// M6 团队化：归属校验改为团队成员资格（非成员 404，不暴露任务存在性）。
 import { createReadStream } from "fs";
 import type { DownloadExport } from "wasp/server/api";
 import { getExportFilePath } from "./exportRunner";
@@ -19,7 +20,17 @@ export const downloadExport: DownloadExport = async (req, res, context) => {
   const job = await context.entities.ExportJob.findUnique({
     where: { id: jobId },
   });
-  if (!job || job.userId !== context.user.id) {
+  if (!job) {
+    res.status(404).json({ error: "export job not found" });
+    return;
+  }
+
+  const membership = await context.entities.Membership.findUnique({
+    where: {
+      userId_teamId: { userId: context.user.id, teamId: job.teamId },
+    },
+  });
+  if (!membership) {
     res.status(404).json({ error: "export job not found" });
     return;
   }
