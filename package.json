@@ -76,6 +76,7 @@
     "vitest": "^4.1.9"
   },
   "scripts": {
+    "test": "vitest run",
     "test:visual": "playwright test",
     "test:visual:update": "playwright test --update-snapshots"
   }
