@@ -1,4 +1,5 @@
 import { env } from "wasp/server";
+import { paymentPlansSchema } from "./env";
 import { type PaymentPlan, PaymentPlanId } from "./plans";
 
 /**
@@ -6,17 +7,20 @@ import { type PaymentPlan, PaymentPlanId } from "./plans";
  *
  * E.g. price id on Stripe, or variant id on LemonSqueezy.
  */
-export const paymentProcessorPlanIds = {
-  [PaymentPlanId.Hobby]: env.PAYMENTS_HOBBY_SUBSCRIPTION_PLAN_ID,
-  [PaymentPlanId.Pro]: env.PAYMENTS_PRO_SUBSCRIPTION_PLAN_ID,
-  [PaymentPlanId.Credits10]: env.PAYMENTS_CREDITS_10_PLAN_ID,
-} as const satisfies Record<PaymentPlanId, string>;
+function getPaymentProcessorPlanIds(): Record<PaymentPlanId, string> {
+  const config = paymentPlansSchema.parse(env);
+  return {
+    [PaymentPlanId.Hobby]: config.PAYMENTS_HOBBY_SUBSCRIPTION_PLAN_ID,
+    [PaymentPlanId.Pro]: config.PAYMENTS_PRO_SUBSCRIPTION_PLAN_ID,
+    [PaymentPlanId.Credits10]: config.PAYMENTS_CREDITS_10_PLAN_ID,
+  };
+}
 
 /**
  * Returns your payment processor plan ID for a given Open SaaS `PaymentPlan`.
  */
 export function getPaymentProcessorPlanId(paymentPlan: PaymentPlan): string {
-  return paymentProcessorPlanIds[paymentPlan.id];
+  return getPaymentProcessorPlanIds()[paymentPlan.id];
 }
 
 /**
@@ -29,7 +33,7 @@ export function getPaymentPlanIdByPaymentProcessorPlanId(
   paymentProcessorPlanId: string,
 ): PaymentPlanId {
   for (const [planId, processorPlanId] of Object.entries(
-    paymentProcessorPlanIds,
+    getPaymentProcessorPlanIds(),
   )) {
     if (processorPlanId === paymentProcessorPlanId) {
       return planId as PaymentPlanId;

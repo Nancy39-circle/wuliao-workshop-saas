@@ -9,16 +9,23 @@ import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "crypto";
 import * as path from "path";
-import { env } from "wasp/server";
+import { env, HttpError } from "wasp/server";
+import { fileUploadEnvSchema } from "./env";
 import { MAX_FILE_SIZE_BYTES } from "./validation";
 
-export const s3Client = new S3Client({
-  region: env.AWS_S3_REGION,
+const s3Env = env.WULIAO_LOCAL_DEMO === "true" ? null : fileUploadEnvSchema.parse(env);
+const s3Client = s3Env && new S3Client({
+  region: s3Env.AWS_S3_REGION,
   credentials: {
-    accessKeyId: env.AWS_S3_IAM_ACCESS_KEY,
-    secretAccessKey: env.AWS_S3_IAM_SECRET_KEY,
+    accessKeyId: s3Env.AWS_S3_IAM_ACCESS_KEY,
+    secretAccessKey: s3Env.AWS_S3_IAM_SECRET_KEY,
   },
 });
+
+function getS3Client(): S3Client {
+  if (!s3Client) throw new HttpError(503, "File storage is disabled in the local demo.");
+  return s3Client;
+}
 
 type S3Upload = {
   fileType: string;
@@ -34,7 +41,7 @@ export const getUploadFileSignedURLFromS3 = async ({
   const s3Key = getS3Key(fileName, userId);
 
   const { url: s3UploadUrl, fields: s3UploadFields } =
-    await createPresignedPost(s3Client, {
+    await createPresignedPost(getS3Client(), {
       Bucket: env.AWS_S3_FILES_BUCKET!,
       Key: s3Key,
       Conditions: [["content-length-range", 0, MAX_FILE_SIZE_BYTES]],
@@ -56,7 +63,7 @@ export const getDownloadFileSignedURLFromS3 = async ({
     Bucket: env.AWS_S3_FILES_BUCKET,
     Key: s3Key,
   });
-  return await getSignedUrl(s3Client, command, { expiresIn: 3600 });
+  return await getSignedUrl(getS3Client(), command, { expiresIn: 3600 });
 };
 
 export const deleteFileFromS3 = async ({ s3Key }: { s3Key: string }) => {
@@ -64,7 +71,7 @@ export const deleteFileFromS3 = async ({ s3Key }: { s3Key: string }) => {
     Bucket: env.AWS_S3_FILES_BUCKET,
     Key: s3Key,
   });
-  await s3Client.send(command);
+  await getS3Client().send(command);
 };
 
 export const checkFileExistsInS3 = async ({ s3Key }: { s3Key: string }) => {
@@ -73,7 +80,7 @@ export const checkFileExistsInS3 = async ({ s3Key }: { s3Key: string }) => {
     Key: s3Key,
   });
   try {
-    await s3Client.send(command);
+    await getS3Client().send(command);
     return true;
   } catch (error) {
     if (error instanceof S3ServiceException && error.name === "NotFound") {

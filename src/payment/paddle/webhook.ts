@@ -21,6 +21,7 @@ import {
 } from "../plans";
 import { processWebhookEventOnce } from "../processedWebhookEvent";
 import { updateUserCredits, updateUserSubscription } from "../user";
+import { paddleEnvSchema } from "./env";
 import { paddleApi } from "./paddleApi";
 
 type PaddleWebhookEvent = Awaited<
@@ -56,7 +57,7 @@ export const paddleWebhook: PaymentsWebhook = async (
 
     const event = await paddleApi.webhooks.unmarshal(
       request.body.toString(),
-      env.PADDLE_WEBHOOK_SECRET,
+      paddleEnvSchema.parse(env).PADDLE_WEBHOOK_SECRET,
       signature,
     );
 

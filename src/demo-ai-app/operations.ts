@@ -14,7 +14,9 @@ import { SubscriptionStatus } from "../payment/plans";
 import { ensureArgsSchemaOrThrowHttpError } from "../server/validation";
 import { GeneratedSchedule, generatedScheduleSchema } from "./schedule";
 
-const openAi = new OpenAI({ apiKey: env.OPENAI_API_KEY });
+const openAi = env.WULIAO_LOCAL_DEMO === "true"
+  ? null
+  : new OpenAI({ apiKey: env.OPENAI_API_KEY });
 
 //#region Actions
 const generateGptResponseInputSchema = z.object({
@@ -246,6 +248,7 @@ async function generateScheduleWithGpt(
     time,
   }));
 
+  if (!openAi) throw new HttpError(503, "AI is disabled in the local demo.");
   const completion = await openAi.chat.completions.create({
     model: "gpt-6-luna",
     reasoning_effort: "none",

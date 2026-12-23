@@ -1,15 +1,12 @@
 import { BetaAnalyticsDataClient } from "@google-analytics/data";
 import { env } from "wasp/server";
+import { googleAnalyticsEnvSchema } from "../env";
 
-const PRIVATE_KEY = Buffer.from(
-  env.GOOGLE_ANALYTICS_PRIVATE_KEY,
-  "base64",
-).toString("utf-8");
-
+const config = googleAnalyticsEnvSchema.parse(env);
 const analyticsDataClient = new BetaAnalyticsDataClient({
   credentials: {
-    client_email: env.GOOGLE_ANALYTICS_CLIENT_EMAIL,
-    private_key: PRIVATE_KEY,
+    client_email: config.GOOGLE_ANALYTICS_CLIENT_EMAIL,
+    private_key: Buffer.from(config.GOOGLE_ANALYTICS_PRIVATE_KEY, "base64").toString("utf-8"),
   },
 });
 

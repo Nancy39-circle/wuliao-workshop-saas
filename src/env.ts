@@ -15,26 +15,40 @@ import { stripeEnvSchema } from "./payment/stripe/env";
 // with `import { env } from 'wasp/server'` instead of using `process.env` directly.
 // https://wasp.sh/docs/project/env-vars#custom-env-var-validations
 //
-// If you remove a feature (e.g. an analytics or payment provider), make sure
-// to also remove its env schema import and `...schema.shape` below.
+const integrationEnvSchema = z.object({
+  ...stripeEnvSchema.shape,
+  ...lemonSqueezyEnvSchema.shape,
+  ...polarEnvSchema.shape,
+  ...paddleEnvSchema.shape,
+  ...demoAiAppEnvSchema.shape,
+  ...fileUploadEnvSchema.shape,
+  ...plausibleEnvSchema.shape,
+  ...googleAnalyticsEnvSchema.shape,
+});
+
+function addIntegrationIssues(schema: z.ZodObject, input: unknown, ctx: z.RefinementCtx) {
+  const result = schema.safeParse(input);
+  if (!result.success) {
+    for (const issue of result.error.issues) ctx.addIssue({ ...issue });
+  }
+}
+
 export const serverEnvValidationSchema = defineEnvValidationSchema(
-  z.object({
-    ...authEnvSchema.shape,
-    ...stripeEnvSchema.shape,
-    ...lemonSqueezyEnvSchema.shape,
-    ...polarEnvSchema.shape,
-    ...paddleEnvSchema.shape,
-    ...demoAiAppEnvSchema.shape,
-    ...fileUploadEnvSchema.shape,
-    ...plausibleEnvSchema.shape,
-    ...googleAnalyticsEnvSchema.shape,
+  authEnvSchema.extend({
+    ...integrationEnvSchema.partial().shape,
+    WULIAO_LOCAL_DEMO: z.enum(["true", "false"]).optional(),
+  }).superRefine((env, ctx) => {
+    if (env.WULIAO_LOCAL_DEMO !== "true") {
+      addIntegrationIssues(integrationEnvSchema, env, ctx);
+    }
   }),
 );
 
-// Same as above, but for the client-side env vars (prefixed with `REACT_APP_`).
-// Access the validated env vars with `import { env } from 'wasp/client'`.
+// Vite supplies this flag only for the static Docker demo client build.
 export const clientEnvValidationSchema = defineEnvValidationSchema(
-  z.object({
-    ...paddleClientEnvSchema.shape,
+  paddleClientEnvSchema.partial().superRefine((env, ctx) => {
+    if (import.meta.env?.REACT_APP_WULIAO_LOCAL_DEMO !== "true") {
+      addIntegrationIssues(paddleClientEnvSchema, env, ctx);
+    }
   }),
 );

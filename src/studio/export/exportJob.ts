@@ -3,6 +3,9 @@ import { type RunExportJob } from "wasp/server/jobs";
 import { studioDraftDataSchema } from "../operations";
 import type { StudioDraftData } from "../legacyBridge";
 import { runExportToFile, type ExportFormat } from "./exportRunner";
+import { ExportCircuit } from "./exportCircuit";
+
+const exportCircuit = new ExportCircuit();
 
 export const runExportJob: RunExportJob<
   { jobId: string },
@@ -23,11 +26,11 @@ export const runExportJob: RunExportJob<
   try {
     // draftJson 为创建任务时的草稿快照（zod 再校验，坏数据转失败而非崩溃 Worker）
     const draft = studioDraftDataSchema.parse(job.draftJson) as StudioDraftData;
-    const result = await runExportToFile({
+    const result = await exportCircuit.run(() => runExportToFile({
       jobId: job.id,
       draft,
       format: job.format as ExportFormat,
-    });
+    }));
     await context.entities.ExportJob.update({
       where: { id: job.id },
       data: { status: "done", pageCount: result.pageCount, fileName: result.fileName },

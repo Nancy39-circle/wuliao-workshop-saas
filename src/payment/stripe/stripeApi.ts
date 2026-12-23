@@ -1,5 +1,11 @@
 import Stripe from "stripe";
-import { env } from "wasp/server";
+import { env, HttpError } from "wasp/server";
+import { stripeEnvSchema } from "./env";
+
+export function getStripeApi(): Stripe {
+  if (!stripeApi) throw new HttpError(503, "Payments are disabled in the local demo.");
+  return stripeApi;
+}
 
 /**
  * The Stripe API version.
@@ -25,6 +31,8 @@ import { env } from "wasp/server";
  */
 const STRIPE_API_VERSION = "2025-04-30.basil";
 
-export const stripeApi = new Stripe(env.STRIPE_API_KEY, {
-  apiVersion: STRIPE_API_VERSION,
-});
+const stripeApi = env.WULIAO_LOCAL_DEMO === "true"
+  ? null
+  : new Stripe(stripeEnvSchema.parse(env).STRIPE_API_KEY, {
+      apiVersion: STRIPE_API_VERSION,
+    });

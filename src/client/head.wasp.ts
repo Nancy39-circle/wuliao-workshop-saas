@@ -21,6 +21,10 @@ export const head: App["head"] = [
   // NOTE: Plausible does not use Cookies, so you can simply add the scripts here.
   // Google, on the other hand, does, so you must instead add the script dynamically
   // via the Cookie Consent component after the user clicks the "Accept" cookies button.
-  "<script async data-domain='<your-site-id>' src='https://plausible.io/js/script.js'></script>", // for production
-  "<script async data-domain='<your-site-id>' src='https://plausible.io/js/script.local.js'></script>", // for development
+  ...(process.env.REACT_APP_WULIAO_LOCAL_DEMO === "true"
+    ? []
+    : [
+        "<script async data-domain='<your-site-id>' src='https://plausible.io/js/script.js'></script>", // for production
+        "<script async data-domain='<your-site-id>' src='https://plausible.io/js/script.local.js'></script>", // for development
+      ]),
 ];

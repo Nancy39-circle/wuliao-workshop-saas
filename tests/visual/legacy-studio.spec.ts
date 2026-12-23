@@ -28,6 +28,12 @@ test.describe('legacy studio visual baseline', () => {
 
   for (const scenario of scenarios) {
     test(`${scenario.type} / ${scenario.theme}`, async ({ page }) => {
+      const acceptAll = page.getByRole('button', { name: 'Accept all' });
+      const consent = await page.context().cookies();
+      if (!consent.some(cookie => cookie.name === 'cc_cookie')) {
+        await acceptAll.click();
+      }
+      await expect(acceptAll).toBeHidden();
       const frame = await getLegacyFrame(page);
 
       await applyDeterministicRuntime(page, frame);

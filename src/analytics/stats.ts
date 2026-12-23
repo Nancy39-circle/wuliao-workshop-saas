@@ -1,4 +1,5 @@
 import { type DailyStats } from "wasp/entities";
+import { env } from "wasp/server";
 import { type CalculateDailyStatsJob } from "wasp/server/jobs";
 import {
   getDailyPageViews,
@@ -18,6 +19,7 @@ export const calculateDailyStatsJob: CalculateDailyStatsJob<
   never,
   void
 > = async (_args, context) => {
+  if (env.WULIAO_LOCAL_DEMO === "true") return;
   const nowUTC = new Date(Date.now());
   nowUTC.setUTCHours(0, 0, 0, 0);
 

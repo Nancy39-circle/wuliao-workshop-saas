@@ -10,7 +10,7 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: wuliao
-      POSTGRES_PASSWORD: wuliao_demo
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?请先设置 DEMO_DB_PASSWORD}
       POSTGRES_DB: wuliao
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -20,33 +20,39 @@ services:
       timeout: 3s
       retries: 20
 
+  mailpit:
+    image: axllent/mailpit:v1.27.0
+    environment:
+      MP_SMTP_AUTH: "wuliao:${DEMO_SMTP_PASSWORD:?请先设置 DEMO_SMTP_PASSWORD}"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    networks:
+      - demo-mail
+
   seed:
     build:
       context: .
       dockerfile: docker/Dockerfile
       target: server
+      args:
+        PUBLIC_URL: http://localhost:${DEMO_PORT:-8080}
     # 迁移 + 种子（幂等；wasp db seed 的 bundle 版）
-    command: sh -c "npm run db-migrate-prod && node --enable-source-maps -r dotenv/config bundle/dbSeed.js"
+    entrypoint: ["sh", "-c"]
+    command: ["npm run db-migrate-prod && WASP_DB_SEED_NAME=seedDemoData node --enable-source-maps -r dotenv/config bundle/dbSeed.js"]
     environment: &server-env
       PORT: "3001"
-      DATABASE_URL: postgresql://wuliao:wuliao_demo@db:5432/wuliao
-      WASP_WEB_CLIENT_URL: http://localhost:8080
-      SKIP_EMAIL_VERIFICATION_IN_DEV: "true"
+      DATABASE_URL: postgresql://wuliao:${DEMO_DB_PASSWORD:?请先设置 DEMO_DB_PASSWORD}@db:5432/wuliao
+      WASP_SERVER_URL: http://localhost:${DEMO_PORT:-8080}
+      WASP_WEB_CLIENT_URL: http://localhost:${DEMO_PORT:-8080}
+      WULIAO_LOCAL_DEMO: "true"
       EXPORTS_DIR: /data/exports
-      EXPORT_APP_URL: http://web:80
-      JWT_SECRET: dev-demo-jwt-secret-change-me
-      # 以下为 server env 必填项的演示占位（真实接入前不发邮件、不开支付）
-      SENDGRID_API_KEY: SG.placeholder
-      STRIPE_API_KEY: sk_test_placeholder
-      LEMONSQUEEZY_API_KEY: placeholder
-      LEMONSQUEEZY_STORE_ID: placeholder
-      LEMONSQUEEZY_WEBHOOK_SECRET: placeholder
-      POLAR_ORGANIZATION_ACCESS_TOKEN: placeholder
-      POLAR_WEBHOOK_SECRET: placeholder
-      POLAR_SANDBOX_MODE: "true"
-      PADDLE_API_KEY: placeholder
-      PADDLE_WEBHOOK_SECRET: placeholder
-      PADDLE_SANDBOX_MODE: "true"
+      EXPORT_JOB_TIMEOUT_MS: ${EXPORT_JOB_TIMEOUT_MS:-180000}
+      # A dotted, reserved DNS name avoids Chromium rewriting the single-label `web` to HTTPS.
+      EXPORT_APP_URL: http://export-render.test
+      JWT_SECRET: ${DEMO_JWT_SECRET:?请先设置 DEMO_JWT_SECRET}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_USERNAME: wuliao
+      SMTP_PASSWORD: ${DEMO_SMTP_PASSWORD:?请先设置 DEMO_SMTP_PASSWORD}
     volumes:
       - exports:/data/exports
     depends_on:
@@ -59,7 +65,12 @@ services:
       context: .
       dockerfile: docker/Dockerfile
       target: server
+      args:
+        PUBLIC_URL: http://localhost:${DEMO_PORT:-8080}
     environment: *server-env
+    networks:
+      - default
+      - demo-mail
     volumes:
       - exports:/data/exports
     depends_on:
@@ -73,11 +84,21 @@ services:
       context: .
       dockerfile: docker/Dockerfile
       target: web
+      args:
+        PUBLIC_URL: http://localhost:${DEMO_PORT:-8080}
+    networks:
+      default:
+        aliases:
+          - export-render.test
     ports:
-      - "8080:80"
+      - "127.0.0.1:${DEMO_PORT:-8080}:80"
     depends_on:
       - app
 
 volumes:
   pgdata:
   exports:
+
+networks:
+  demo-mail:
+    internal: true

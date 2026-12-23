@@ -16,7 +16,7 @@ import {
   createStripeCheckoutSession,
   ensureStripeCustomer,
 } from "./checkoutUtils";
-import { stripeApi } from "./stripeApi";
+import { getStripeApi } from "./stripeApi";
 import { stripeMiddlewareConfigFn, stripeWebhook } from "./webhook";
 
 export const stripePaymentProcessor: PaymentProcessor = {
@@ -67,7 +67,7 @@ export const stripePaymentProcessor: PaymentProcessor = {
       return null;
     }
 
-    const billingPortalSession = await stripeApi.billingPortal.sessions.create({
+    const billingPortalSession = await getStripeApi().billingPortal.sessions.create({
       customer: paymentProcessorUserId,
       return_url: CUSTOMER_PORTAL_RETURN_URL,
     });
@@ -86,7 +86,7 @@ export const stripePaymentProcessor: PaymentProcessor = {
     let hasMore = true;
     while (hasMore) {
       const balanceTransactions =
-        await stripeApi.balanceTransactions.list(params);
+        await getStripeApi().balanceTransactions.list(params);
 
       for (const transaction of balanceTransactions.data) {
         totalRevenue += transaction.amount;

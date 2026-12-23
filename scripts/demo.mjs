@@ -1,11 +1,10 @@
 // M7 演示脚本：走完产品核心故事——登录 → 取团队 → 触发服务端导出 → 等待完成 → 下载实物 PDF。
 // 用途：① 快速演示（数十秒出实物）；② 流水线级 smoke（CI / Compose 栈皆可指向）。
-// 依赖：Node 24 全局 fetch；superjson 自根 node_modules（operations 协议与 Wasp 客户端一致）。
+// 依赖：Node.js 22+；请求只包含普通 JSON，通过 Wasp 的 superjson 信封传输。
 // 用法：
 //   node scripts/demo.mjs                                    # dev server（API :3001 直连）
 //   API_BASE=http://localhost:8080 node scripts/demo.mjs     # Docker Compose 演示栈（nginx 单入口）
 //   FORMAT=png node scripts/demo.mjs                         # 导出 PNG（多页打 ZIP）
-import { serialize, deserialize } from 'superjson';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { exec } from 'node:child_process';
 import path from 'node:path';
@@ -30,12 +29,12 @@ async function callOperation(name, args) {
       'content-type': 'application/json',
       ...(sessionId ? { Authorization: `Bearer ${sessionId}` } : {}),
     },
-    body: JSON.stringify(serialize(args)),
+    body: JSON.stringify({ json: args }),
   });
   if (!res.ok) {
     throw new Error(`操作 ${name} 失败（${res.status}）：${(await res.text()).slice(0, 300)}`);
   }
-  return deserialize(await res.json());
+  return (await res.json()).json;
 }
 
 async function main() {

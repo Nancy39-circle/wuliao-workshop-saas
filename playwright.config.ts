@@ -38,7 +38,7 @@ export default defineConfig({
   webServer: process.env.PLAYWRIGHT_SKIP_WEBSERVER
     ? undefined
     : {
-        command: 'export PATH="/opt/homebrew/opt/node@24/bin:$PATH" && export SKIP_EMAIL_VERIFICATION_IN_DEV=true && if [ -f .wasp/.projectlock ]; then rm .wasp/.projectlock; fi && wasp start',
+        command: 'export PATH="/opt/homebrew/opt/node@24/bin:$PATH" && export SKIP_EMAIL_VERIFICATION_IN_DEV=true && wasp start',
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 240000,

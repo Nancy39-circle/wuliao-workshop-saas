@@ -16,6 +16,7 @@ import {
 } from "../plans";
 import { processWebhookEventOnce } from "../processedWebhookEvent";
 import { updateUserCredits, updateUserSubscription } from "../user";
+import { polarEnvSchema } from "./env";
 
 type PolarWebhookEvent = ReturnType<typeof validateEvent>;
 
@@ -44,7 +45,7 @@ export const polarWebhook: PaymentsWebhook = async (
     const event = validateEvent(
       request.body,
       request.headers as Record<string, string>,
-      env.POLAR_WEBHOOK_SECRET,
+      polarEnvSchema.parse(env).POLAR_WEBHOOK_SECRET,
     );
 
     await processWebhookEventOnce(

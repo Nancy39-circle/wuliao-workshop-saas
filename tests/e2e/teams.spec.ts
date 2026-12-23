@@ -274,10 +274,12 @@ test.describe('M6 多租户双账号交叉验证', () => {
     await pageA.getByRole('button', { name: '添加', exact: true }).click();
     await expect(pageA.getByText(accounts.c.email)).toBeVisible({ timeout: 15000 });
     await expect(pageA.getByText(/席位 3\/3/)).toBeVisible({ timeout: 15000 });
+    const inviteEmail = pageA.getByLabel('添加成员（对方需已注册）');
+    await expect(inviteEmail).toHaveValue('', { timeout: 15000 });
 
     // 第 4 人（D）被席位配额拒绝，文案含上限与升级引导
-    await pageA.getByLabel('添加成员（对方需已注册）').fill(accounts.d.email);
-    await pageA.getByRole('button', { name: '添加', exact: true }).click();
+    await inviteEmail.fill(accounts.d.email);
+    await pageA.getByRole('button', { name: '添加', exact: true }).click({ timeout: 15000 });
     await expect(pageA.getByText('席位已达上限', { exact: false })).toBeVisible({ timeout: 15000 });
 
     // B（viewer）在 /team 是只读视图：先切到 A 团队（新 context 默认回到 B 自己的团队）

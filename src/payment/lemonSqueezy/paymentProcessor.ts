@@ -7,6 +7,7 @@ import type {
 } from "../paymentProcessor";
 import { getPaymentProcessorPlanId } from "../paymentProcessorPlans";
 import { createLemonSqueezyCheckoutSession } from "./checkoutUtils";
+import { lemonSqueezyEnvSchema } from "./env";
 import { lemonSqueezyMiddlewareConfigFn, lemonSqueezyWebhook } from "./webhook";
 
 lemonSqueezySetup({
@@ -25,7 +26,7 @@ export const lemonSqueezyPaymentProcessor: PaymentProcessor = {
         "User ID needed to create Lemon Squeezy Checkout Session",
       );
     const session = await createLemonSqueezyCheckoutSession({
-      storeId: env.LEMONSQUEEZY_STORE_ID,
+      storeId: lemonSqueezyEnvSchema.parse(env).LEMONSQUEEZY_STORE_ID,
       variantId: getPaymentProcessorPlanId(paymentPlan),
       userEmail,
       userId,
@@ -55,7 +56,7 @@ export const lemonSqueezyPaymentProcessor: PaymentProcessor = {
     while (hasNextPage) {
       const { data: response } = await listOrders({
         filter: {
-          storeId: env.LEMONSQUEEZY_STORE_ID,
+          storeId: lemonSqueezyEnvSchema.parse(env).LEMONSQUEEZY_STORE_ID,
         },
         page: {
           number: currentPage,

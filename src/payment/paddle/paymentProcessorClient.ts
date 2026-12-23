@@ -3,6 +3,7 @@ import { env } from "wasp/client";
 import { routes } from "wasp/client/router";
 import { CheckoutResult } from "../CheckoutResultPage";
 import type { PaymentProcessorClient } from "../paymentProcessorClient";
+import { paddleClientEnvSchema } from "./env";
 
 export const paddlePaymentProcessorClient: PaymentProcessorClient = {
   id: "paddle",
@@ -34,7 +35,7 @@ async function getPaddleJs(): Promise<Paddle> {
   }
 
   const paddle = await initializePaddle({
-    token: env.REACT_APP_PADDLE_CLIENT_TOKEN,
+    token: paddleClientEnvSchema.parse(env).REACT_APP_PADDLE_CLIENT_TOKEN,
     environment:
       env.REACT_APP_PADDLE_SANDBOX_MODE === "true" ? "sandbox" : "production",
   });

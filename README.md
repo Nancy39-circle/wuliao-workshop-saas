@@ -7,22 +7,29 @@
 
 ## 快速演示（纯 Docker，一条命令）
 
-前置：仅 Docker。
+前置：Docker Compose、`openssl`，以及可访问 Docker Hub 的网络。仅供本机演示，入口绑定回环地址。
 
 ```bash
-docker compose up --build     # 首次约 5–10 分钟（镜像内 wasp build + vite build + Chromium）
+export DEMO_DB_PASSWORD="$(openssl rand -hex 24)"
+export DEMO_JWT_SECRET="$(openssl rand -hex 32)"
+export DEMO_SMTP_PASSWORD="$(openssl rand -hex 24)"
+docker compose up --build
 # 浏览器打开 http://localhost:8080，登录演示账号
 ```
 
 栈结构：`db`（Postgres 16）→ `seed`（迁移 + 种子，一次性）→ `app`（Wasp server + 导出 Worker，含无头 Chromium）→ `web`（nginx 静态 client + API 反代，唯一入口 :8080）。
 
-命令行快速过一遍核心故事（出实物 PDF）：
+命令行快速过一遍核心故事（出实物 PDF，需 Node.js 22+，无需安装 npm 依赖）：
 
 ```bash
-API_BASE=http://localhost:8080 node scripts/demo.mjs   # 数十秒，产物落 demo-output/
+API_BASE=http://localhost:8080 node scripts/demo.mjs   # 产物落 demo-output/
 ```
 
-停栈与清数据：`docker compose down` / `docker compose down -v`。
+演示模式不调用支付、OpenAI、S3 或网站分析服务，也不开放注册和邮件找回密码。Wasp 要求的邮件提供方指向仅 Docker 内网可达的 Mailpit，不使用外部邮件凭证。
+
+8080 已占用时，可在独立项目中使用 `DEMO_PORT=8081 docker compose -p wuliao-verify up --build`，浏览器和脚本也改用 8081。
+
+停栈：在保留这三个环境变量的终端执行 `docker compose down`。已有数据库卷重启时应沿用首次的密码；如确认要清除演示数据，再执行 `docker compose down -v`。
 
 ## 开发模式一键启动
 
@@ -30,7 +37,7 @@ API_BASE=http://localhost:8080 node scripts/demo.mjs   # 数十秒，产物落 d
 
 ```bash
 bash scripts/dev-up.sh
-# 环境自检 → .env 就位 → dev DB 拉起 → 迁移 → 种子 → git hooks → wasp start
+# 环境自检 → .env 就位 → dev DB 拉起 → 安装依赖和 Chromium → 迁移 → 种子 → git hooks → wasp start
 ```
 
 结束后 `http://localhost:3000` 即用。旧式手动流程（备份参考）：`wasp start db` + `wasp db migrate-dev` + `wasp start`。
@@ -39,8 +46,8 @@ bash scripts/dev-up.sh
 
 | 目的 | 命令 |
 |---|---|
-| 单元测试（21 例，秒级） | `npm test` |
-| 视觉回归 + e2e（13 例） | `npx playwright test`（复用运行中的 dev server；本机全局 `CI=true` 时用 `env -u CI`） |
+| 单元测试 | `npm test` |
+| 视觉回归 + e2e | `env -u CI node --env-file-if-exists=.env.playwright.local node_modules/@playwright/test/cli.js test` |
 | 全量流水线 | `bash scripts/ci.sh`（typecheck + 单测 + playwright + build；分段跳过见脚本头注释） |
 | 演示脚本 | `node scripts/demo.mjs`（`API_BASE` 指向 :8080 可打 Compose 栈） |
 | 种子重放 | `wasp db seed`（幂等） |
@@ -57,10 +64,11 @@ bash scripts/dev-up.sh
    - `pre-push`：全量 `scripts/ci.sh`，红灯阻断 push
    - 安装：`git config core.hooksPath .githooks`（dev-up 自动做；新 clone 手动一次）
 2. **GitHub Actions（`.github/workflows/ci.yml`）**：接入远端后自动生效
-   - `checks`（ubuntu，push/PR）：类型检查 + 单测 + 生产构建
-   - `e2e`（ubuntu，push/PR）：团队 e2e + bridge（功能断言，不含视觉基线）
-   - `visual`（macos，手动触发）：全量视觉回归——截图基线绑定 mac 系统字体（D17），Linux 上跑必红；私有仓库 macos 分钟数 10x 计费，故仅手动
-3. 验证「红灯阻断」：故意改坏一个单测 → `git commit` 被 hook 拒绝（托管 CI 则是 Actions 红灯，分支保护开启时阻断合并）。
+   - `checks`：脚本语法检查、TypeScript 类型检查、单测及前后端生产构建。
+   - `browser`：Ubuntu 跑团队与 bridge 功能回归，macOS 跑视觉回归（D17）；首次托管运行需核对 runner 与本地字体基线。
+   - `production-image`：用全新 Compose 卷构建并启动生产镜像，验证 Studio 名单与三页 A4 PDF 下载。
+   - 启用前配置仓库变量 `PLAYWRIGHT_LOGIN_EMAIL` 和仓库 Secret `PLAYWRIGHT_LOGIN_PASSWORD`，与 seed 的演示账号对应。来自 fork 的 PR 默认拿不到 Secret，浏览器检查不会静默跳过。
+3. 托管仓库首次运行通过后，在 `main` 的规则中将 `checks`、两平台 `browser` 和 `production-image` 设为必需检查（名称以 Actions 实际显示为准）。用临时 PR 验证一个必需检查失败时无法合并，修复后再验证可合并。
 
 ## 目录速览
 
@@ -69,7 +77,7 @@ main.wasp.ts          Wasp 应用入口（路由 / auth / seeds / 各模块 spec
 src/studio/           物料工坊核心（legacy iframe / 渲染内核 / 草稿 / 服务端导出 / 交付单）
 src/teams/            M6 多租户（Team / Membership / 角色矩阵 / 配额 / 守卫）
 src/server/scripts/   种子数据（seedDemoData：演示账号 + 团队 + 示例草稿）
-public/legacy/        单文件零依赖的 legacy 工具（排版核心资产，iframe 挂载）
+legacy/               Vite 的独立 HTML 入口（排版核心资产，iframe 挂载）
 tests/                playwright（visual 基线 + teams e2e）
 scripts/              dev-up / ci / demo / m6-fill-quota
 docker/ + compose     Docker 演示栈（server / web 两目标）

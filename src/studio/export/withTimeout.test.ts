@@ -19,6 +19,14 @@ describe("withTimeout", () => {
     await expect(promise).rejects.toThrow("导出超时（1s）");
   });
 
+  it("超时会通知正在执行的操作取消", async () => {
+    let reason: unknown;
+    await expect(withTimeout(10, "导出", signal => new Promise(() => {
+      signal.addEventListener("abort", () => { reason = signal.reason; });
+    }))).rejects.toBeInstanceOf(JobTimeoutError);
+    expect(reason).toBeInstanceOf(JobTimeoutError);
+  });
+
   it("任务自身先失败：透传原始错误（非超时）", async () => {
     await expect(
       withTimeout(1000, "导出", async () => {

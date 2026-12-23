@@ -8,6 +8,7 @@ import {
 } from "./src/env" with { type: "ref" };
 import { LandingPage } from "./src/landing-page/LandingPage" with { type: "ref" };
 import { seedDemoData } from "./src/server/scripts/seedDemoData" with { type: "ref" };
+import { localDemoMiddlewareConfig } from "./src/server/localDemo" with { type: "ref" };
 import { StudioPage } from "./src/studio/StudioPage" with { type: "ref" };
 import { studioSpec } from "./src/studio/studio.wasp";
 import { exportSpec } from "./src/studio/export/export.wasp";
@@ -43,6 +44,7 @@ export default app({
   },
   server: {
     envValidationSchema: serverEnvValidationSchema,
+    middlewareConfigFn: localDemoMiddlewareConfig,
   },
   emailSender,
   spec: [

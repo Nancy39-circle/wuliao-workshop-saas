@@ -1,6 +1,6 @@
 import type { StudioDraftData, ThemeDefinition } from './legacyBridge';
 
-// 与 public/legacy/index.html 内联 THEMES 保持一致（M5：服务端导出渲染页复用，legacy 不动）
+// 与 legacy/index.html 内联 THEMES 保持一致。
 // 若此处与 legacy 出现漂移，以视觉基线（tests/visual）为准回补
 export const THEMES: Record<string, ThemeDefinition> = {
   minimal: { id: 'minimal', name: '极简白', bg: '#ffffff', bg2: '#f4f7fb', ink: '#0f172a', sub: '#64748b', accent: '#4f46e5', accentInk: '#ffffff', border: 'rgba(15,23,42,.14)', slot: '#e6ebf2', qrLight: '#ffffff', swatch: 'linear-gradient(150deg,#ffffff,#eef2f7)', swatchInk: '#4f46e5' },

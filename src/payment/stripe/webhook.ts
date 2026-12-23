@@ -10,7 +10,8 @@ import { getPaymentPlanIdByPaymentProcessorPlanId } from "../paymentProcessorPla
 import { PaymentPlanId, paymentPlans, SubscriptionStatus } from "../plans";
 import { processWebhookEventOnce } from "../processedWebhookEvent";
 import { updateUserCredits, updateUserSubscription } from "../user";
-import { stripeApi } from "./stripeApi";
+import { stripeEnvSchema } from "./env";
+import { getStripeApi } from "./stripeApi";
 
 /**
  * Stripe requires a raw request to construct events successfully.
@@ -67,13 +68,13 @@ export const stripeWebhook: PaymentsWebhook = async (
 };
 
 function constructStripeEvent(request: express.Request): Stripe.Event {
-  const stripeWebhookSecret = env.STRIPE_WEBHOOK_SECRET;
+  const { STRIPE_WEBHOOK_SECRET: stripeWebhookSecret } = stripeEnvSchema.parse(env);
   const stripeSignature = request.headers["stripe-signature"];
   if (!stripeSignature) {
     throw new Error("Stripe webhook signature not provided");
   }
 
-  return stripeApi.webhooks.constructEvent(
+  return getStripeApi().webhooks.constructEvent(
     request.body,
     stripeSignature,
     stripeWebhookSecret,

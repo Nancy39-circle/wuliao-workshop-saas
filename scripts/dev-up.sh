@@ -46,7 +46,13 @@ if ! grep -q '^DATABASE_URL=' .env.server; then
   echo "  已把 DATABASE_URL 写入 .env.server"
 fi
 
-step "4/6 数据库迁移（wasp db migrate-dev）"
+step "4/6 安装项目依赖并迁移数据库"
+wasp install
+if [ "$(uname -s)" = Linux ]; then
+  npx playwright install --with-deps chromium
+else
+  npx playwright install chromium
+fi
 wasp db migrate-dev
 
 step "5/6 种子数据（幂等：演示账号 demo@wuliao.local / Wuliao!Demo2026）"

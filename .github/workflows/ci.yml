@@ -1,156 +1,119 @@
-# M7 CI（GitHub Actions）——接入选程远端后自动生效（当前仓库无 remote，本地闸门见 scripts/ci.sh + .githooks/）。
-# 分工：
-#   checks（ubuntu，push/PR 即跑）  —— 类型检查 + 单测 + 生产构建（server + client）
-#   e2e（ubuntu，push/PR 即跑）     —— 团队 e2e + bridge（功能断言；不含视觉基线：截图基线绑定 mac
-#                                     系统字体，见 docs/TECH_DECISIONS.md D17）
-#   visual（macos，手动触发）       —— 全量视觉回归（macos runner 字体与本地基线一致；远端接入后
-#                                     首跑需校准；私有仓库 macos 分钟数 10x 计费，故仅手动触发）
-# 触发「故意失败验证阻断」：往任一 job 塞一个失败用例（如改坏单测）→ push 后 Actions 红灯 → 分支受保护时即阻断合并。
 name: CI
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
+on: [push, pull_request, workflow_dispatch]
 
 jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node 24
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - name: 安装 Wasp 0.26.2
+      - name: 安装 Wasp
+        run: npm install --global @wasp.sh/wasp-cli@0.26.2
+      - name: 安装项目依赖
+        run: wasp install
+      - name: 静态检查
         run: |
-          curl -sSL https://get.wasp.sh/installer.sh | sh -s -- -v 0.26.2
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: 类型检查（wasp compile）
-        run: wasp compile
-
-      - name: 单元测试（vitest）
-        run: npx vitest run
-
-      - name: 生产构建（wasp build + client vite build）
+          for script in scripts/*.sh .githooks/pre-*; do bash -n "$script"; done
+          node --check scripts/demo.mjs
+          wasp compile
+      - run: npm test
+      - name: 前后端生产构建
+        env:
+          REACT_APP_API_URL: http://localhost:3001
+          REACT_APP_PADDLE_CLIENT_TOKEN: test_placeholder
+          REACT_APP_PADDLE_SANDBOX_MODE: 'true'
         run: |
           wasp build
-          REACT_APP_API_URL=http://localhost:3001 \
-          REACT_APP_PADDLE_CLIENT_TOKEN=test_placeholder \
-          REACT_APP_PADDLE_SANDBOX_MODE=true \
           npx vite build
+          npm --prefix .wasp/out/server run bundle
 
-  e2e:
-    runs-on: ubuntu-latest
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
-    services:
-      postgres:
-        image: postgres:16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 安装 Wasp
+        run: npm install --global @wasp.sh/wasp-cli@0.26.2
+      - name: 安装项目依赖
+        run: wasp install
+      - name: 初始化临时 PostgreSQL（仅监听本机）
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql
+            pg_bin=$(pg_config --bindir)
+          else
+            brew install postgresql@16
+            pg_bin="$(brew --prefix postgresql@16)/bin"
+          fi
+          "$pg_bin/initdb" -D "$RUNNER_TEMP/pgdata" -U postgres -A trust
+          "$pg_bin/pg_ctl" -D "$RUNNER_TEMP/pgdata" -l "$RUNNER_TEMP/postgres.log" -o '-h 127.0.0.1 -p 55432' -w start
+          "$pg_bin/createdb" -h 127.0.0.1 -p 55432 -U postgres wuliao
+      - name: 配置应用并迁移、播种
         env:
-          POSTGRES_USER: wuliao
-          POSTGRES_PASSWORD: wuliao_ci
-          POSTGRES_DB: wuliao
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U wuliao"
-          --health-interval 3s
-          --health-timeout 3s
-          --health-retries 20
-    env:
-      PLAYWRIGHT_LOGIN_EMAIL: demo@wuliao.local
-      PLAYWRIGHT_LOGIN_PASSWORD: Wuliao!Demo2026
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node 24
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - name: 安装 Wasp 0.26.2
-        run: |
-          curl -sSL https://get.wasp.sh/installer.sh | sh -s -- -v 0.26.2
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: 安装 Playwright Chromium
-        run: npx playwright install --with-deps chromium
-
-      - name: 准备 .env（指向 service postgres；注册即验证）
+          DATABASE_URL: postgresql://postgres@127.0.0.1:55432/wuliao
         run: |
           cp .env.server.example .env.server
           cp .env.client.example .env.client
-          cat >> .env.server <<'EOF'
-          DATABASE_URL=postgresql://wuliao:wuliao_ci@localhost:5432/wuliao
-          SKIP_EMAIL_VERIFICATION_IN_DEV=true
-          EOF
-
-      - name: 数据库迁移 + 种子（演示账号即 e2e 登录账号）
-        run: |
-          wasp db migrate-deploy
+          wasp db migrate-dev
           wasp db seed
+      - name: 安装 Chromium
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            npx playwright install --with-deps chromium
+          else
+            npx playwright install chromium
+          fi
+      - name: 浏览器回归
+        env:
+          DATABASE_URL: postgresql://postgres@127.0.0.1:55432/wuliao
+          PLAYWRIGHT_LOGIN_EMAIL: ${{ vars.PLAYWRIGHT_LOGIN_EMAIL }}
+          PLAYWRIGHT_LOGIN_PASSWORD: ${{ secrets.PLAYWRIGHT_LOGIN_PASSWORD }}
+        run: |
+          : "${PLAYWRIGHT_LOGIN_EMAIL:?请配置演示登录邮箱}"
+          : "${PLAYWRIGHT_LOGIN_PASSWORD:?请配置演示登录密码}"
+          if [ "$RUNNER_OS" = Linux ]; then
+            npx playwright test tests/e2e tests/visual/legacy-bridge.spec.ts
+          else
+            npx playwright test tests/visual
+          fi
 
-      - name: 运行 e2e（teams + bridge，不含视觉基线）
-        run: npx playwright test tests/e2e tests/visual/legacy-bridge.spec.ts
-
-  visual:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-latest
-    timeout-minutes: 40
-    env:
-      PLAYWRIGHT_LOGIN_EMAIL: demo@wuliao.local
-      PLAYWRIGHT_LOGIN_PASSWORD: Wuliao!Demo2026
+  production-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node 24
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - name: 安装 Wasp 0.26.2
+      - name: 安装浏览器测试依赖
         run: |
-          curl -sSL https://get.wasp.sh/installer.sh | sh -s -- -v 0.26.2
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: 安装 Playwright Chromium
-        run: npx playwright install chromium
-
-      - name: 安装并启动 PostgreSQL（macos runner 无 docker，用 brew）
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: 从空卷启动 Compose 并验证生产镜像
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:8080
+          PLAYWRIGHT_SKIP_WEBSERVER: '1'
+          PLAYWRIGHT_PRODUCTION_IMAGE: '1'
+          PLAYWRIGHT_LOGIN_EMAIL: ${{ vars.PLAYWRIGHT_LOGIN_EMAIL }}
+          PLAYWRIGHT_LOGIN_PASSWORD: ${{ secrets.PLAYWRIGHT_LOGIN_PASSWORD }}
         run: |
-          brew install postgresql@16
-          HOMEBREW_PREFIX="$(brew --prefix)"
-          "${HOMEBREW_PREFIX}/opt/postgresql@16/bin/initdb" -D /tmp/pgdata
-          "${HOMEBREW_PREFIX}/opt/postgresql@16/bin/pg_ctl" -D /tmp/pgdata -l /tmp/pg.log start
-          "${HOMEBREW_PREFIX}/opt/postgresql@16/bin/createdb" wuliao
-
-      - name: 准备 .env（指向本地 postgres；注册即验证）
-        run: |
-          cp .env.server.example .env.server
-          cp .env.client.example .env.client
-          cat >> .env.server <<'EOF'
-          DATABASE_URL=postgresql:///wuliao?host=/tmp
-          SKIP_EMAIL_VERIFICATION_IN_DEV=true
-          EOF
-
-      - name: 数据库迁移 + 种子
-        run: |
-          wasp db migrate-deploy
-          wasp db seed
-
-      - name: 全量视觉回归 + e2e（视觉 10 + bridge 1 + 团队 3）
-        run: npx playwright test
+          : "${PLAYWRIGHT_LOGIN_EMAIL:?请配置演示登录邮箱}"
+          : "${PLAYWRIGHT_LOGIN_PASSWORD:?请配置演示登录密码}"
+          export DEMO_DB_PASSWORD="$(openssl rand -hex 24)"
+          export DEMO_JWT_SECRET="$(openssl rand -hex 32)"
+          export DEMO_SMTP_PASSWORD="$(openssl rand -hex 24)"
+          trap 'docker compose down -v' EXIT
+          docker compose up --build -d
+          curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 2 "$PLAYWRIGHT_BASE_URL/up"
+          npx playwright test tests/visual/legacy-bridge.spec.ts --grep 'production image'

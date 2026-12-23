@@ -3,6 +3,7 @@ import { type PrismaClient } from "@prisma/client";
 import crypto from "crypto";
 import express from "express";
 import { env, HttpError, type MiddlewareConfigFn } from "wasp/server";
+import { lemonSqueezyEnvSchema } from "./env";
 import { type PaymentsWebhook } from "wasp/server/api";
 import { assertUnreachable } from "../../shared/utils";
 import { UnhandledWebhookEventError } from "../errors";
@@ -86,7 +87,7 @@ function parseRequestBody(request: express.Request): string {
     throw new HttpError(400, "Lemon Squeezy webhook signature not provided");
   }
 
-  const secret = env.LEMONSQUEEZY_WEBHOOK_SECRET;
+  const secret = lemonSqueezyEnvSchema.parse(env).LEMONSQUEEZY_WEBHOOK_SECRET;
   const hmac = crypto.createHmac("sha256", secret);
   const digest = Buffer.from(hmac.update(requestBody).digest("hex"), "utf8");
 

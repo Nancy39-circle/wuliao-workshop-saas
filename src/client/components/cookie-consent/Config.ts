@@ -58,6 +58,7 @@ export const getConfig = () => {
           ga: {
             label: "Google Analytics",
             onAccept: () => {
+              if (import.meta.env.REACT_APP_WULIAO_LOCAL_DEMO === "true") return;
               try {
                 const GA_ANALYTICS_ID = import.meta.env
                   .REACT_APP_GOOGLE_ANALYTICS_ID;

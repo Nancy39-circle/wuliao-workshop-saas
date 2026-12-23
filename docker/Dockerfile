@@ -8,31 +8,30 @@
 FROM node:24 AS wasp-builder
 
 # Wasp CLI（锁 0.26.2，与本地开发一致）
-RUN curl -sSL https://get.wasp.sh/installer.sh | sh -s -- -v 0.26.2
-ENV PATH="/root/.local/bin:${PATH}"
+RUN npm install --global @wasp.sh/wasp-cli@0.26.2
 
 WORKDIR /app
 
 # 先拷贝依赖清单与源码（不拷 node_modules/.wasp/.env*，均在镜像内生成）
 COPY package.json package-lock.json ./
 COPY tsconfig.json tsconfig.src.json tsconfig.wasp.json ./
-COPY vite.config.ts components.json main.wasp.ts ./
+COPY .wasproot vite.config.ts components.json main.wasp.ts ./
 COPY src ./src
 COPY public ./public
+COPY legacy ./legacy
 COPY migrations ./migrations
 COPY schema.prisma ./
 
-# 构建期 client env（REACT_APP_API_URL 为 nginx 公网入口；Paddle 两项为 client env 必填项，演示用占位）
+# 构建期 client env（REACT_APP_API_URL 为 nginx 公网入口）
 ARG PUBLIC_URL=http://localhost:8080
 ENV REACT_APP_API_URL=${PUBLIC_URL} \
-    REACT_APP_PADDLE_CLIENT_TOKEN=test_placeholder \
-    REACT_APP_PADDLE_SANDBOX_MODE=true
+    REACT_APP_WULIAO_LOCAL_DEMO=true
 
-RUN wasp build
+RUN wasp install && wasp build
 # client 静态产物 → .wasp/out/web-app/build（含 200.html SPA fallback 与 legacy 静态文件）
 RUN npx vite build
 # 种子 bundle（compose 的 seed 服务执行 bundle/dbSeed.js）
-RUN cd .wasp/out/server && npm run bundle-db-seed
+RUN cd .wasp/out/server && npm run bundle && npm run bundle-db-seed && mkdir -p node_modules
 
 # ---------- 运行层 A：server（API + 导出 Worker + 迁移） ----------
 FROM node:24-slim AS server
@@ -40,7 +39,10 @@ FROM node:24-slim AS server
 # 导出 Worker 的 Playwright Chromium + 系统依赖（playwright 包来自拷入的 node_modules）
 COPY --from=wasp-builder /app/node_modules /app/node_modules
 WORKDIR /app/.wasp/out/server
-RUN npx playwright install --with-deps chromium
+RUN npx playwright install --with-deps chromium \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends fonts-noto-cjk \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY --from=wasp-builder /app/.wasp/out/server/node_modules ./node_modules
 COPY --from=wasp-builder /app/.wasp/out/server/bundle ./bundle

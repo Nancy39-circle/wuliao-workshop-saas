@@ -12,17 +12,19 @@ export class JobTimeoutError extends Error {
 export async function withTimeout<T>(
   ms: number,
   label: string,
-  fn: () => Promise<T>,
+  fn: (signal: AbortSignal) => Promise<T>,
 ): Promise<T> {
+  const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(new JobTimeoutError(`${label}超时（${Math.ceil(ms / 1000)}s）`)),
-      ms,
-    );
+    timer = setTimeout(() => {
+      const error = new JobTimeoutError(`${label}超时（${Math.ceil(ms / 1000)}s）`);
+      reject(error);
+      controller.abort(error);
+    }, ms);
   });
   try {
-    return await Promise.race([fn(), timeout]);
+    return await Promise.race([fn(controller.signal), timeout]);
   } finally {
     if (timer !== undefined) {
       clearTimeout(timer);
