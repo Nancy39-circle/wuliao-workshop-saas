@@ -127,8 +127,9 @@ export const addTeamMember: AddTeamMember<
   );
 
   const normalizedEmail = email.trim().toLowerCase();
+  // 大小写不敏感匹配，兼容存量未规范化的 User.email（D21）
   const targetUser = await context.entities.User.findFirst({
-    where: { email: normalizedEmail },
+    where: { email: { equals: normalizedEmail, mode: "insensitive" } },
   });
   if (!targetUser) {
     throw new HttpError(400, "该邮箱尚未注册物料工坊账号，请对方先注册后再邀请");

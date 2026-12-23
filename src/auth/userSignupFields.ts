@@ -10,18 +10,24 @@ const emailDataSchema = z.object({
   email: z.string(),
 });
 
+// 邮箱统一小写存储（D21）：身份层（AuthIdentity）强制小写，User.email 若按
+// 表单原样存会出现大小写不一致（邀请按邮箱查人、展示均受影响）。
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
 export const getEmailUserFields = defineUserSignupFields({
   email: (data) => {
     const emailData = emailDataSchema.parse(data);
-    return emailData.email;
+    return normalizeEmail(emailData.email);
   },
   username: (data) => {
     const emailData = emailDataSchema.parse(data);
-    return emailData.email;
+    return normalizeEmail(emailData.email);
   },
   isAdmin: (data) => {
     const emailData = emailDataSchema.parse(data);
-    return isAdminEmail(emailData.email);
+    return isAdminEmail(normalizeEmail(emailData.email));
   },
 });
 
