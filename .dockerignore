@@ -1,0 +1,11 @@
+node_modules
+.wasp
+.data
+demo-output
+playwright-report
+test-results
+.git
+.env.server
+.env.client
+.env.playwright.local
+.DS_Store
