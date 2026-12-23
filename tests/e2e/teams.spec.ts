@@ -220,6 +220,21 @@ test.describe('M6 多租户双账号交叉验证', () => {
     await login(pageB, accounts.b.email, accounts.b.password);
     expect(await fetchWithSession(pageB)).toBe(200);
 
+    // 浏览器级下载（D22 补测）：page.request 是 Node 层请求、不经浏览器 CORS 预检，
+    // 曾漏测 GET-only 自定义 api 路由预检失败缺陷。这里走真实点击 → download 事件链路。
+    await pageB.goto('/team');
+    const switchToATeam = pageB.getByRole('button', { name: aTeamName(), exact: true });
+    await expect(switchToATeam).toBeVisible({ timeout: 30000 });
+    await switchToATeam.click();
+    await pageB.goto('/studio/exports');
+    const bDownloadButton = pageB.locator('button[data-download-job]').first();
+    await expect(bDownloadButton).toBeVisible({ timeout: 30000 });
+    const [browserDownload] = await Promise.all([
+      pageB.waitForEvent('download', { timeout: 60000 }),
+      bDownloadButton.click(),
+    ]);
+    expect(browserDownload.suggestedFilename()).toMatch(/\.(pdf|zip|png)$/);
+
     // C（与 A 团队无关的新账号）访问同一 URL：404，不暴露任务存在性
     const ctxC = await browser.newContext();
     const pageC = await ctxC.newPage();
