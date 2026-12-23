@@ -7,7 +7,7 @@ import {
   serverEnvValidationSchema,
 } from "./src/env" with { type: "ref" };
 import { LandingPage } from "./src/landing-page/LandingPage" with { type: "ref" };
-import { seedMockUsers } from "./src/server/scripts/dbSeeds" with { type: "ref" };
+import { seedDemoData } from "./src/server/scripts/seedDemoData" with { type: "ref" };
 import { StudioPage } from "./src/studio/StudioPage" with { type: "ref" };
 import { studioSpec } from "./src/studio/studio.wasp";
 import { exportSpec } from "./src/studio/export/export.wasp";
@@ -32,8 +32,9 @@ export default app({
   db: {
     // Run `wasp db seed` to seed the database with the seed functions below:
     seeds: [
-      // Populates the database with a bunch of fake users to work with during development.
-      seedMockUsers,
+      // M7：演示账号（demo@wuliao.local / Wuliao!Demo2026）+ 个人默认团队 + 示例草稿（18 人名单）。
+      // 幂等，dev / Docker 演示栈 / CI e2e 共用。
+      seedDemoData,
     ],
   },
   client: {
