@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# M7「提交即触发自动检查」快检闸门：单测（秒级）。红灯则提交被阻断。
+# 安装方式（一次性，每 clone 都要做）：git config core.hooksPath .githooks
+#   —— scripts/dev-up.sh 与 README 均含此步骤；绕过检查可用 git commit --no-verify（不建议）。
+set -e -o pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+if [ ! -d node_modules ]; then
+  echo "⚠ 跳过单测（node_modules 不存在，先 npm install / wasp start）"
+  exit 0
+fi
+
+echo "▶ pre-commit：单元测试（vitest）"
+npx vitest run 2>&1 | tail -4 || {
+  echo ""
+  echo "✗ 单测未通过，本次提交被阻断：修复后重新 commit（应急绕过：git commit --no-verify）"
+  exit 1
+}

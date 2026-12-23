@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# M7 全量流水线闸门：推远端前跑 scripts/ci.sh（typecheck + 单测 + playwright + build）。
+# 当前仓库无远端时不会触发；接入远端（GitHub Actions 之外）前的最后一道本地闸门。
+# 应急绕过：git push --no-verify
+set -e
+cd "$(git rev-parse --show-toplevel)"
+
+echo "▶ pre-push：全量流水线（scripts/ci.sh，约 5–10 分钟）"
+bash scripts/ci.sh || {
+  echo ""
+  echo "✗ 流水线未通过，本次推送被阻断（应急绕过：git push --no-verify）"
+  exit 1
+}
