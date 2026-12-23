@@ -17,6 +17,12 @@ export const downloadExport: DownloadExport = async (req, res, context) => {
     return;
   }
 
+  // 路由声明为 ALL（为让 CORS 预检过中间件链），仅 GET 提供下载，其余 405
+  if (req.method !== "GET") {
+    res.status(405).json({ error: "method not allowed" });
+    return;
+  }
+
   const job = await context.entities.ExportJob.findUnique({
     where: { id: jobId },
   });

@@ -27,7 +27,11 @@ export const exportSpec: Spec = [
     executor: "PgBoss",
     entities: ["User", "ExportJob"],
   }),
-  api("GET", "/api/exports/:jobId/download", downloadExport, {
+  // ALL 而非 GET：Wasp 把自定义 api 路由的中间件绑在声明方法上，GET-only 时浏览器的
+  // CORS 预检（OPTIONS）落到 Express 默认应答（无 Access-Control-* 头）→ 浏览器报
+  // network error。ALL 生成的 router.all 让预检经过 [auth, cors] 链由 cors 应答；
+  // handler 内对非 GET 返回 405 保持语义（预检不会到 handler，cors 直接 204）。
+  api("ALL", "/api/exports/:jobId/download", downloadExport, {
     entities: ["User", "Team", "Membership", "ExportJob"],
     auth: true,
   }),
