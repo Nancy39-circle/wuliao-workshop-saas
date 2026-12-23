@@ -37,6 +37,9 @@ jobs:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
+    env:
+      DATABASE_URL: postgresql://postgres@127.0.0.1:55432/wuliao
+      WULIAO_LOCAL_DEMO: 'true'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -57,11 +60,14 @@ jobs:
             pg_bin="$(brew --prefix postgresql@16)/bin"
           fi
           "$pg_bin/initdb" -D "$RUNNER_TEMP/pgdata" -U postgres -A trust
-          "$pg_bin/pg_ctl" -D "$RUNNER_TEMP/pgdata" -l "$RUNNER_TEMP/postgres.log" -o '-h 127.0.0.1 -p 55432' -w start
+          pg_log="$RUNNER_TEMP/postgres.log"
+          if ! "$pg_bin/pg_ctl" -D "$RUNNER_TEMP/pgdata" -l "$pg_log" \
+              -o "-h 127.0.0.1 -p 55432 -c unix_socket_directories=''" -w start; then
+            if [ -f "$pg_log" ]; then cat "$pg_log" >&2; fi
+            exit 1
+          fi
           "$pg_bin/createdb" -h 127.0.0.1 -p 55432 -U postgres wuliao
       - name: 配置应用并迁移、播种
-        env:
-          DATABASE_URL: postgresql://postgres@127.0.0.1:55432/wuliao
         run: |
           cp .env.server.example .env.server
           cp .env.client.example .env.client
@@ -76,7 +82,6 @@ jobs:
           fi
       - name: 浏览器回归
         env:
-          DATABASE_URL: postgresql://postgres@127.0.0.1:55432/wuliao
           PLAYWRIGHT_LOGIN_EMAIL: ${{ vars.PLAYWRIGHT_LOGIN_EMAIL }}
           PLAYWRIGHT_LOGIN_PASSWORD: ${{ secrets.PLAYWRIGHT_LOGIN_PASSWORD }}
         run: |
