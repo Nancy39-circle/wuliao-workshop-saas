@@ -42,6 +42,7 @@
   }
   .btn:hover{transform:translateY(-1px)}
   .btn:active{transform:translateY(0)}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
   .btn.ghost{background:rgba(255,255,255,.06);border-color:rgba(148,163,184,.28);color:#e2e8f0}
   .btn.ghost:hover{background:rgba(255,255,255,.12)}
   .btn.primary{
@@ -342,7 +343,8 @@ const state = {
 const STUDIO_MESSAGE_TYPES = {
   READY: 'legacy-ready',
   DRAFT_CHANGED: 'legacy-draft-changed',
-  HYDRATE: 'studio-hydrate-draft'
+  HYDRATE: 'studio-hydrate-draft',
+  SET_EXPORT_ALLOWED: 'studio-set-export-allowed'
 };
 let hydrateApplied = false;
 let notifyParentDraftChangeTimer = null;
@@ -1163,9 +1165,36 @@ function bindEvents() {
 /* 启动 */
 buildControls();
 bindEvents();
+/* SaaS 壳层角色闸门（D23）：viewer 禁用客户端导出，防止绕过服务端导出配额。
+   仅 SaaS 副本有此逻辑（demo 单机版无角色概念）；再从 demo 同步本文件时需重放此补丁。 */
+const EXPORT_BTN_IDS = ['printBtn', 'pngBtn', 'allBtn', 'specPdf', 'specDownload'];
+function setExportAllowed(allowed) {
+  EXPORT_BTN_IDS.forEach(id => {
+    const btn = $(id);
+    if (!btn) return;
+    if (allowed) {
+      btn.disabled = false;
+      if (btn.dataset.origTitle !== undefined) {
+        if (btn.dataset.origTitle) btn.title = btn.dataset.origTitle;
+        else btn.removeAttribute('title');
+        delete btn.dataset.origTitle;
+      }
+    } else {
+      if (btn.dataset.origTitle === undefined) {
+        btn.dataset.origTitle = btn.getAttribute('title') || '';
+      }
+      btn.disabled = true;
+      btn.title = '只读成员不能导出';
+    }
+  });
+}
 window.addEventListener('message', e => {
   if (e.origin !== window.location.origin) return;
   const data = e.data || {};
+  if (data.type === STUDIO_MESSAGE_TYPES.SET_EXPORT_ALLOWED) {
+    setExportAllowed(!(data.payload && data.payload.allowed === false));
+    return;
+  }
   if (data.type !== STUDIO_MESSAGE_TYPES.HYDRATE || hydrateApplied) return;
   if (applyDraft(data.payload)) {
     hydrateApplied = true;

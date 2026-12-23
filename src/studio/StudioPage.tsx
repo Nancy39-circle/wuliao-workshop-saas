@@ -129,6 +129,19 @@ export function StudioPage() {
     );
   }, []);
 
+  // D23：viewer 禁用 legacy 客户端导出（防止绕过服务端导出配额）
+  const postExportPermissionToLegacy = useCallback((allowed: boolean) => {
+    const frameWindow = iframeRef.current?.contentWindow;
+    if (!frameWindow) {
+      return;
+    }
+
+    frameWindow.postMessage(
+      { type: "studio-set-export-allowed", payload: { allowed } },
+      LEGACY_ORIGIN || "*",
+    );
+  }, []);
+
   const getLegacyBridge = useCallback(() => {
     const frameWindow = iframeRef.current?.contentWindow;
     if (!frameWindow) {
@@ -191,6 +204,7 @@ export function StudioPage() {
 
       if (message.type === "legacy-ready") {
         postDraftToLegacy(latestDraft?.data ?? null);
+        postExportPermissionToLegacy(!isViewer);
         return;
       }
 
@@ -207,11 +221,16 @@ export function StudioPage() {
 
     window.addEventListener("message", handleLegacyMessage);
     return () => window.removeEventListener("message", handleLegacyMessage);
-  }, [flushPendingDraft, latestDraft?.data, postDraftToLegacy]);
+  }, [flushPendingDraft, latestDraft?.data, postDraftToLegacy, postExportPermissionToLegacy, isViewer]);
 
   useEffect(() => {
     postDraftToLegacy(latestDraft?.data ?? null);
   }, [latestDraft?.data, postDraftToLegacy]);
+
+  // 团队切换导致角色变化时同步导出权限（legacy 已在运行的场景）
+  useEffect(() => {
+    postExportPermissionToLegacy(!isViewer);
+  }, [isViewer, postExportPermissionToLegacy]);
 
   return (
     <div className="py-10 lg:mt-10">

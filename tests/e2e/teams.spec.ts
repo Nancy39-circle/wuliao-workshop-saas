@@ -182,6 +182,13 @@ test.describe('M6 多租户双账号交叉验证', () => {
     await expect(pageB.getByRole('button', { name: /导出当前草稿 PNG/ })).toBeDisabled();
     await expect(pageB.getByRole('button', { name: /导出当前草稿 PDF/ })).toBeDisabled();
 
+    // D23：iframe 内 legacy 客户端导出同样对 viewer 禁用（防绕过服务端导出配额）
+    await pageB.goto('/studio');
+    const frameB = pageB.frameLocator('iframe[title="物料工坊 legacy studio"]');
+    await expect(frameB.locator('#printBtn')).toBeDisabled({ timeout: 30000 });
+    await expect(frameB.locator('#pngBtn')).toBeDisabled();
+    await expect(frameB.locator('#allBtn')).toBeDisabled();
+
     await ctxA.close();
     await ctxB.close();
   });
@@ -193,6 +200,9 @@ test.describe('M6 多租户双账号交叉验证', () => {
     // A 登录，注入草稿并导出 PDF，等任务完成拿到任务 id
     await login(pageA, accounts.a.email, accounts.a.password);
     await seedDraftInStudio(pageA);
+    // owner 视角：legacy 客户端导出按钮应可用（D23 只禁 viewer）
+    const frameA = pageA.frameLocator('iframe[title="物料工坊 legacy studio"]');
+    await expect(frameA.locator('#printBtn')).toBeEnabled({ timeout: 30000 });
     await pageA.getByRole('button', { name: /服务端导出 PDF/ }).click();
     await pageA.waitForURL('**/studio/exports', { timeout: 30000 });
 
