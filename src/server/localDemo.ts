@@ -6,11 +6,6 @@ const disabledPaths = new Set([
   "/payments-webhook",
   "/operations/generate-checkout-session",
   "/operations/get-customer-portal-url",
-  "/operations/generate-gpt-response",
-  "/operations/add-file-to-db",
-  "/operations/create-file-upload-url",
-  "/operations/get-download-file-signed-url",
-  "/operations/delete-file",
 ]);
 
 export const localDemoMiddlewareConfig: MiddlewareConfigFn = (config) => {

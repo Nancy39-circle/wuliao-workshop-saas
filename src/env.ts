@@ -1,10 +1,7 @@
 import { defineEnvValidationSchema } from "wasp/env";
 
 import * as z from "zod";
-import { googleAnalyticsEnvSchema, plausibleEnvSchema } from "./analytics/env";
 import { authEnvSchema } from "./auth/env";
-import { demoAiAppEnvSchema } from "./demo-ai-app/env";
-import { fileUploadEnvSchema } from "./file-upload/env";
 import { lemonSqueezyEnvSchema } from "./payment/lemonSqueezy/env";
 import { paddleClientEnvSchema, paddleEnvSchema } from "./payment/paddle/env";
 import { polarEnvSchema } from "./payment/polar/env";
@@ -20,10 +17,6 @@ const integrationEnvSchema = z.object({
   ...lemonSqueezyEnvSchema.shape,
   ...polarEnvSchema.shape,
   ...paddleEnvSchema.shape,
-  ...demoAiAppEnvSchema.shape,
-  ...fileUploadEnvSchema.shape,
-  ...plausibleEnvSchema.shape,
-  ...googleAnalyticsEnvSchema.shape,
 });
 
 function addIntegrationIssues(schema: z.ZodObject, input: unknown, ctx: z.RefinementCtx) {

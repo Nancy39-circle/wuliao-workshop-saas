@@ -20,10 +20,7 @@ import { CookieConsentBanner } from "./components/cookie-consent/Banner";
 export function App() {
   const location = useLocation();
   const isMarketingPage = useMemo(() => {
-    return (
-      location.pathname === routes.LandingPageRoute.to ||
-      location.pathname === routes.PricingPageRoute.to
-    );
+    return location.pathname === routes.PricingPageRoute.to;
   }, [location]);
 
   const navigationItems = isMarketingPage
@@ -35,10 +32,6 @@ export function App() {
       location.pathname !== routes.LoginRoute.build() &&
       location.pathname !== routes.SignupRoute.build()
     );
-  }, [location]);
-
-  const isAdminDashboard = useMemo(() => {
-    return location.pathname.startsWith(routes.AdminRoute.to);
   }, [location]);
 
   useEffect(() => {
@@ -63,18 +56,10 @@ export function App() {
         <ProductWorkspace />
       ) : (
       <div className="bg-background text-foreground min-h-screen">
-        {isAdminDashboard ? (
+        {shouldDisplayAppNavBar && <NavBar navigationItems={navigationItems} />}
+        <div className="max-w-(--breakpoint-2xl) mx-auto">
           <Outlet />
-        ) : (
-          <>
-            {shouldDisplayAppNavBar && (
-              <NavBar navigationItems={navigationItems} />
-            )}
-            <div className="max-w-(--breakpoint-2xl) mx-auto">
-              <Outlet />
-            </div>
-          </>
-        )}
+        </div>
       </div>
       )}
       <Toaster position="bottom-right" />

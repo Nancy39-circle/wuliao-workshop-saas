@@ -74,7 +74,7 @@ export function NavBar({
           >
             <div className="flex items-center gap-6">
               <WaspRouterLink
-                to={routes.LandingPageRoute.to}
+                to={routes.StudioRoute.to}
                 className="text-foreground hover:text-primary flex items-center transition-colors duration-300 ease-in-out"
               >
                 <NavLogo isScrolled={isScrolled} />
@@ -87,7 +87,7 @@ export function NavBar({
                     },
                   )}
                 >
-                  Your SaaS
+                  物料工坊
                 </span>
               </WaspRouterLink>
 
@@ -179,8 +179,8 @@ function NavBarMobileMenu({
         <SheetContent side="right" className="w-[300px] sm:w-[400px]">
           <SheetHeader>
             <SheetTitle className="flex items-center">
-              <WaspRouterLink to={routes.LandingPageRoute.to}>
-                <span className="sr-only">Your SaaS</span>
+              <WaspRouterLink to={routes.StudioRoute.to}>
+                <span className="sr-only">物料工坊</span>
                 <NavLogo isScrolled={false} />
               </WaspRouterLink>
             </SheetTitle>
