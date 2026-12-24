@@ -36,24 +36,32 @@ async function login(page: Page, email: string, password: string) {
   await expect(page.getByLabel('参会人名单')).toBeVisible({ timeout: 30000 });
 }
 
-// 邮箱验证兜底：直连 dev 数据库把账号标记为已验证（仅测试环境可用）
+// 邮箱验证兜底：本地直连 wasp dev 数据库容器；托管 runner 无该容器时
+// 改用 job 提供的 DATABASE_URL 走 Prisma（helpers/force-email-verified.mjs）
 function forceEmailVerified(email: string) {
   const container = execSync(
     "docker ps --format '{{.Names}}' | grep '^wasp-dev-db' | head -1",
+    { stdio: ['pipe', 'pipe', 'pipe'] },
   )
     .toString()
     .trim();
-  if (!container) {
-    throw new Error('未找到 wasp dev 数据库容器');
+  if (container) {
+    const dbUser = execSync(
+      `docker exec ${container} sh -c 'printf %s "$POSTGRES_USER"'`,
+    ).toString();
+    const dbName = execSync(
+      `docker exec ${container} sh -c 'printf %s "$POSTGRES_DB"'`,
+    ).toString();
+    execSync(`docker exec -i ${container} psql -U ${dbUser} -d ${dbName}`, {
+      input: `UPDATE "AuthIdentity" SET "providerData" = jsonb_set("providerData"::jsonb, '{isEmailVerified}', 'true'::jsonb)::text WHERE "providerUserId" = '${email}' AND "providerName" = 'email';`,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    return;
   }
-  const dbUser = execSync(
-    `docker exec ${container} sh -c 'printf %s "$POSTGRES_USER"'`,
-  ).toString();
-  const dbName = execSync(
-    `docker exec ${container} sh -c 'printf %s "$POSTGRES_DB"'`,
-  ).toString();
-  execSync(`docker exec -i ${container} psql -U ${dbUser} -d ${dbName}`, {
-    input: `UPDATE "AuthIdentity" SET "providerData" = jsonb_set("providerData"::jsonb, '{isEmailVerified}', 'true'::jsonb)::text WHERE "providerUserId" = '${email}' AND "providerName" = 'email';`,
+  if (!process.env.DATABASE_URL) {
+    throw new Error('未找到 wasp dev 数据库容器，且未提供 DATABASE_URL');
+  }
+  execSync(`node tests/e2e/helpers/force-email-verified.mjs ${email}`, {
     stdio: ['pipe', 'pipe', 'pipe'],
   });
 }
