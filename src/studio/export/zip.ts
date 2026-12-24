@@ -22,7 +22,7 @@ export type ZipEntry = { name: string; data: Uint8Array };
 
 type ZipItem = { name: Uint8Array; data: Uint8Array; crc: number; localOff: number };
 
-export function makeZip(files: ZipEntry[]): Buffer {
+export function makeZip(files: ZipEntry[]): Uint8Array<ArrayBuffer> {
   const enc = new TextEncoder();
   const items: ZipItem[] = files.map((f) => ({ name: enc.encode(f.name), data: f.data, crc: crc32(f.data), localOff: 0 }));
   const now = new Date();
@@ -85,5 +85,5 @@ export function makeZip(files: ZipEntry[]): Buffer {
   dv.setUint32(off, cdSize, true); off += 4;
   dv.setUint32(off, cdStart, true); off += 4;
   dv.setUint16(off, 0, true); off += 2;               // comment len
-  return Buffer.from(buf);
+  return buf;
 }

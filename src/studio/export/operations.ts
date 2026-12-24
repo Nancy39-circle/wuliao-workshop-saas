@@ -18,6 +18,7 @@ import { assertWithinLimits } from "../../teams/quota";
 const requestExportInputSchema = z.object({
   teamId: z.string().min(1),
   format: z.enum(["png", "pdf"]),
+  draftVersion: z.object({ id: z.string(), updatedAt: z.string() }).optional(),
 });
 
 const retryExportJobInputSchema = z.object({
@@ -111,7 +112,7 @@ export const requestExport: RequestExport<
     throw new HttpError(401);
   }
 
-  const { teamId, format } = ensureArgsSchemaOrThrowHttpError(
+  const { teamId, format, draftVersion } = ensureArgsSchemaOrThrowHttpError(
     requestExportInputSchema,
     rawArgs,
   );
@@ -144,7 +145,13 @@ export const requestExport: RequestExport<
   }
 
   // 快照校验：坏草稿在入队前拒绝，而不是在 Worker 里失败
+  if (draftVersion && (draft.id !== draftVersion.id || draft.updatedAt.toISOString() !== draftVersion.updatedAt)) {
+    throw new HttpError(409, "团队草稿已有更新，暂未发起导出。");
+  }
   const draftSnapshot = studioDraftDataSchema.parse(draft.editorStateJson);
+  if (!draftSnapshot.cards.length) {
+    throw new HttpError(400, "请先输入名单再导出。");
+  }
 
   const job = await context.entities.ExportJob.create({
     data: {

@@ -40,6 +40,9 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres@127.0.0.1:55432/wuliao
       WULIAO_LOCAL_DEMO: 'true'
+      REACT_APP_WULIAO_LOCAL_DEMO: 'true'
+      WULIAO_E2E: 'true'
+      SKIP_EMAIL_VERIFICATION_IN_DEV: 'true'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -69,8 +72,6 @@ jobs:
           "$pg_bin/createdb" -h 127.0.0.1 -p 55432 -U postgres wuliao
       - name: 配置应用并迁移、播种
         run: |
-          cp .env.server.example .env.server
-          cp .env.client.example .env.client
           wasp db migrate-dev
           wasp db seed
       - name: 安装 Chromium
@@ -88,10 +89,21 @@ jobs:
           : "${PLAYWRIGHT_LOGIN_EMAIL:?请配置演示登录邮箱}"
           : "${PLAYWRIGHT_LOGIN_PASSWORD:?请配置演示登录密码}"
           if [ "$RUNNER_OS" = Linux ]; then
-            npx playwright test tests/e2e tests/visual/legacy-bridge.spec.ts
+            WULIAO_E2E_SIGNUP=true npx playwright test tests/e2e tests/visual/legacy-bridge.spec.ts
           else
             npx playwright test tests/visual
           fi
+      - name: 保留 macOS 视觉差异截图
+        if: ${{ failure() && runner.os == 'macOS' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-visual-diffs
+          path: |
+            test-results/**/*-actual.png
+            test-results/**/*-expected.png
+            test-results/**/*-diff.png
+          if-no-files-found: ignore
+          retention-days: 7
 
   production-image:
     runs-on: ubuntu-latest

@@ -18,8 +18,17 @@ export type CurrentTeam = {
   };
 };
 
+export type ProductTeamContext = {
+  teams: CurrentTeam[];
+  currentTeam: CurrentTeam | null;
+  setCurrentTeam: (teamId: string) => void;
+  isTeamLoading: boolean;
+  isTeamError: boolean;
+  refetchTeams: () => Promise<unknown>;
+};
+
 export function useCurrentTeam() {
-  const { data: teams, isLoading } = useQuery(listMyTeams);
+  const { data: teams, isFetching, isError, refetch } = useQuery(listMyTeams);
   const [storedTeamId, setStoredTeamId] = useState<string | null>(() => {
     if (typeof window === "undefined") {
       return null;
@@ -54,6 +63,8 @@ export function useCurrentTeam() {
     teams: teamsList,
     currentTeam,
     setCurrentTeam,
-    isLoading,
+    isLoading: isFetching && !teams,
+    isError: isError && !teams,
+    refetch,
   };
 }

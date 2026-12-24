@@ -93,20 +93,20 @@ export const getConfig = () => {
     },
 
     language: {
-      default: "en",
+      default: "zh-CN",
       translations: {
-        en: {
+        "zh-CN": {
           consentModal: {
-            title: "We use cookies",
+            title: "Cookie 使用说明",
             description:
-              "We use cookies primarily for analytics to enhance your experience. By accepting, you agree to our use of these cookies. You can manage your preferences or learn more about our cookie policy.",
-            acceptAllBtn: "Accept all",
-            acceptNecessaryBtn: "Reject all",
+              "必要的 Cookie 用于维持网站基本功能。我们也使用可选的分析 Cookie 来了解网站使用情况、改善体验。",
+            acceptAllBtn: "全部接受",
+            acceptNecessaryBtn: "仅接受必要项",
             // showPreferencesBtn: 'Manage Individual preferences', // (OPTIONAL) Activates the preferences modal
             // TODO: Add your own privacy policy and terms and conditions links below.
             footer: `
-            <a href="<your-url-here>" target="_blank">Privacy Policy</a>
-            <a href="<your-url-here>" target="_blank">Terms and Conditions</a>
+            <a href="<your-url-here>" target="_blank">隐私政策</a>
+            <a href="<your-url-here>" target="_blank">使用条款</a>
                     `,
           },
           // The showPreferencesBtn activates this modal to manage individual preferences https://cookieconsent.orestbida.com/reference/configuration-reference.html#translation-preferencesmodal

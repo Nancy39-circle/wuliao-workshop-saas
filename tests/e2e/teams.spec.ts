@@ -1,5 +1,5 @@
-// M6 双账号交叉越权验证（M6 验收核心）：
-// 1. owner 邀请 viewer → viewer 在 /studio 与 /studio/exports 的导出入口被禁用并提示只读
+// M6 双账号交叉越权验证（M6 验收核心 · 前端一体化改版后迁移到原生工作台）：
+// 1. owner 邀请 viewer → viewer 在 /studio 的服务端与本地导出入口被禁用并提示只读
 // 2. 团队隔离：A 团队的导出产物，非成员（C）下载返回 404，viewer（B）可正常下载
 // 3. 席位配额：Free 档 3 席位满后第 4 人被拒并给出升级文案
 // 4. 非 owner 在 /team 无管理入口（无添加表单/移除按钮）
@@ -20,21 +20,20 @@ const accounts = {
 };
 
 async function acceptCookies(page: Page) {
-  const acceptAll = page.getByRole('button', { name: 'Accept all' });
-  if (await acceptAll.isVisible().catch(() => false)) {
-    await acceptAll.click();
+  const necessary = page.getByRole('button', { name: '仅接受必要项' });
+  if (await necessary.isVisible().catch(() => false)) {
+    await necessary.click();
   }
 }
 
 async function login(page: Page, email: string, password: string) {
   await page.goto('/login');
   await acceptCookies(page);
-  const emailInput = page.locator('input[type="email"], input[name="email"]').first();
-  await emailInput.waitFor({ state: 'visible', timeout: 30000 });
-  await emailInput.fill(email);
-  await page.locator('input[type="password"]').first().fill(password);
-  await page.getByRole('button', { name: /log in/i }).click();
+  await page.getByLabel('邮箱', { exact: true }).fill(email);
+  await page.getByLabel('密码', { exact: true }).fill(password);
+  await page.getByRole('button', { name: '登录', exact: true }).click();
   await page.waitForURL('**/studio', { timeout: 30000 });
+  await expect(page.getByLabel('参会人名单')).toBeVisible({ timeout: 30000 });
 }
 
 // 邮箱验证兜底：直连 dev 数据库把账号标记为已验证（仅测试环境可用）
@@ -76,9 +75,7 @@ async function signup(page: Page, email: string, password: string) {
       .then(() => true)
       .catch(() => false);
     if (navigated) {
-      await expect(
-        page.getByRole('heading', { name: '物料工坊 Studio' }),
-      ).toBeVisible({ timeout: 30000 });
+      await expect(page.getByLabel('参会人名单')).toBeVisible({ timeout: 30000 });
       return;
     }
 
@@ -106,43 +103,10 @@ function aTeamName(): string {
   return `${accounts.a.email} 的团队`;
 }
 
-// 往 iframe 里的 legacy 工具注入一份名单草稿并等待自动保存（debounce 800ms）
+// 载入示例名单并等待自动保存（debounce 800ms）
 async function seedDraftInStudio(page: Page) {
-  const frame = page.frameLocator('iframe[title="物料工坊 legacy studio"]');
-  await expect(frame.locator('#sheet')).toBeVisible({ timeout: 30000 });
-  // 注意：evaluate 回调运行在浏览器里，闭包变量不可见——RUN 必须经第二参数传入
-  await frame.locator('body').evaluate((runTag: string) => {
-    const bridge = (window as Window & {
-      __WULIAO_STUDIO__?: {
-        SAMPLE?: string;
-        applyDraft?: (draft: Record<string, unknown>) => boolean;
-        rebuild?: (options?: { silent?: boolean }) => void;
-      };
-    }).__WULIAO_STUDIO__;
-    if (!bridge?.applyDraft || !bridge.rebuild || !bridge.SAMPLE) {
-      throw new Error('legacy bridge not ready');
-    }
-    bridge.applyDraft({
-      type: 'badge',
-      theme: 'minimal',
-      accentCustom: false,
-      event: `M6 验收活动 ${runTag}`,
-      sub: 'M6 ACCEPTANCE',
-      date: '2026.12.23',
-      showOrg: true,
-      showTitle: true,
-      showSeat: true,
-      showQR: false,
-      sourceText: bridge.SAMPLE,
-      fields: [],
-      cards: [],
-    });
-    // 非 silent rebuild：触发 legacy-draft-changed → SaaS 壳 debounce 保存草稿
-    // （视觉测试用 silent 是为了不落库；这里要真实保存才能导出）
-    bridge.rebuild();
-  }, RUN);
-  // 等待 SaaS 壳 debounce 保存（800ms）+ 网络
-  await page.waitForTimeout(2500);
+  await page.getByRole('button', { name: '载入示例名单' }).click();
+  await expect(page.getByText('示例名单 · 已保存', { exact: true })).toBeVisible({ timeout: 15000 });
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -170,24 +134,19 @@ test.describe('M6 多租户双账号交叉验证', () => {
     await expect(teamSwitchButton).toBeVisible({ timeout: 30000 });
     await teamSwitchButton.click();
 
-    // B 以 viewer 身份回到 /studio：只读提示 + 导出按钮禁用
+    // B 以 viewer 身份回到 /studio：只读提示 + 服务端/本地导出按钮全部禁用
     await pageB.goto('/studio');
     await expect(pageB.getByText('你是该团队的只读成员', { exact: false })).toBeVisible({ timeout: 30000 });
-    await expect(pageB.getByRole('button', { name: /服务端导出 PNG/ })).toBeDisabled();
-    await expect(pageB.getByRole('button', { name: /服务端导出 PDF/ })).toBeDisabled();
+    await expect(pageB.getByRole('button', { name: '导出 PDF', exact: true })).toBeDisabled();
+    await expect(pageB.getByRole('button', { name: '导出 PNG', exact: true })).toBeDisabled();
+    await expect(pageB.getByRole('button', { name: '本页 PNG', exact: true })).toBeDisabled();
+    await expect(pageB.getByRole('button', { name: '全部 ZIP', exact: true })).toBeDisabled();
+    await expect(pageB.getByRole('button', { name: '浏览器打印 PDF', exact: true })).toBeDisabled();
+    await expect(pageB.getByRole('button', { name: '打印交付单', exact: true })).toBeDisabled();
 
-    // 导出历史页同样禁用导出与提示
+    // 导出历史页：只读提示，重试入口随角色禁用（仅有失败任务时出现）
     await pageB.goto('/studio/exports');
     await expect(pageB.getByText('你是该团队的只读成员，不能发起导出或重试。')).toBeVisible({ timeout: 30000 });
-    await expect(pageB.getByRole('button', { name: /导出当前草稿 PNG/ })).toBeDisabled();
-    await expect(pageB.getByRole('button', { name: /导出当前草稿 PDF/ })).toBeDisabled();
-
-    // D23：iframe 内 legacy 客户端导出同样对 viewer 禁用（防绕过服务端导出配额）
-    await pageB.goto('/studio');
-    const frameB = pageB.frameLocator('iframe[title="物料工坊 legacy studio"]');
-    await expect(frameB.locator('#printBtn')).toBeDisabled({ timeout: 30000 });
-    await expect(frameB.locator('#pngBtn')).toBeDisabled();
-    await expect(frameB.locator('#allBtn')).toBeDisabled();
 
     await ctxA.close();
     await ctxB.close();
@@ -197,14 +156,13 @@ test.describe('M6 多租户双账号交叉验证', () => {
     const ctxA = await browser.newContext();
     const pageA = await ctxA.newPage();
 
-    // A 登录，注入草稿并导出 PDF，等任务完成拿到任务 id
+    // A 登录，载入示例名单并立即导出 PDF（先保存最新草稿再入队）
     await login(pageA, accounts.a.email, accounts.a.password);
     await seedDraftInStudio(pageA);
-    // owner 视角：legacy 客户端导出按钮应可用（D23 只禁 viewer）
-    const frameA = pageA.frameLocator('iframe[title="物料工坊 legacy studio"]');
-    await expect(frameA.locator('#printBtn')).toBeEnabled({ timeout: 30000 });
-    await pageA.getByRole('button', { name: /服务端导出 PDF/ }).click();
-    await pageA.waitForURL('**/studio/exports', { timeout: 30000 });
+    const submitted = pageA.waitForResponse(response => response.url().endsWith('/operations/request-export') && response.ok());
+    await pageA.getByRole('button', { name: '导出 PDF', exact: true }).click();
+    await submitted;
+    await pageA.getByRole('link', { name: '查看导出历史' }).click();
 
     const downloadButton = pageA.locator('button[data-download-job]').first();
     await expect(downloadButton).toBeVisible({ timeout: 120000 });
@@ -218,7 +176,10 @@ test.describe('M6 多租户双账号交叉验证', () => {
         const raw = window.localStorage.getItem('wasp:sessionId');
         return raw ? (JSON.parse(raw) as string) : null;
       });
-      const response = await page.request.get(`http://127.0.0.1:3001${downloadPath}`, {
+      const apiPort = Number(process.env.PLAYWRIGHT_API_PORT ?? 3001);
+      expect(Number.isInteger(apiPort) && apiPort >= 1 && apiPort <= 65535).toBe(true);
+      const response = await page.request.get(`http://127.0.0.1:${apiPort}${downloadPath}`, {
+        maxRedirects: 0,
         headers: { Authorization: `Bearer ${sessionId}` },
       });
       return response.status();

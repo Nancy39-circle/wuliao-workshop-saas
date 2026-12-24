@@ -1,9 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-const credentials = {
-  email: process.env.PLAYWRIGHT_LOGIN_EMAIL,
-  password: process.env.PLAYWRIGHT_LOGIN_PASSWORD,
-};
+// A07 印刷稿基线：SaaS 工作台已去 iframe（前端一体化），基线改为直开 legacy 参考页
+// /legacy/index.html——排版内核与渲染条件不变，9 张基线零像素差异、不重录。
+const LEGACY_URL = '/legacy/index.html';
 
 const scenarios = [
   { type: 'badge', theme: 'minimal', file: 'badge-minimal.png' },
@@ -19,45 +18,33 @@ const scenarios = [
 
 test.describe('legacy studio visual baseline', () => {
   test.beforeEach(async ({ page }) => {
-    test.skip(!credentials.email || !credentials.password, '缺少 PLAYWRIGHT_LOGIN_EMAIL / PLAYWRIGHT_LOGIN_PASSWORD');
-    await login(page, credentials.email!, credentials.password!);
-    await page.goto('/studio', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: '物料工坊 Studio' })).toBeVisible({ timeout: 30000 });
+    await page.goto(LEGACY_URL, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#sheet')).toBeVisible();
+    await applyDeterministicRuntime(page);
     await page.evaluate(() => window.scrollTo(0, 0));
   });
 
   for (const scenario of scenarios) {
     test(`${scenario.type} / ${scenario.theme}`, async ({ page }) => {
-      const acceptAll = page.getByRole('button', { name: 'Accept all' });
-      const consent = await page.context().cookies();
-      if (!consent.some(cookie => cookie.name === 'cc_cookie')) {
-        await acceptAll.click();
-      }
-      await expect(acceptAll).toBeHidden();
-      const frame = await getLegacyFrame(page);
+      await loadDeterministicDraft(page, scenario.type, scenario.theme);
+      await page.locator('body').evaluate(() => window.scrollTo(0, 0));
+      await page.locator('#sheet').scrollIntoViewIfNeeded();
+      await waitForStableCanvas(page.locator('#sheet'));
 
-      await applyDeterministicRuntime(page, frame);
-      // 等待 SaaS 壳恢复最近草稿，避免其晚到覆盖下方注入的确定草稿
-      await expect(page.getByText('已恢复最近草稿')).toBeVisible({ timeout: 5000 }).catch(() => {});
-      await loadDeterministicDraft(frame, scenario.type, scenario.theme);
-      await frame.locator('body').evaluate(() => window.scrollTo(0, 0));
-      await frame.locator('#sheet').scrollIntoViewIfNeeded();
-      await waitForStableCanvas(frame.locator('#sheet'));
-
-      await expect(frame.locator('#sheet')).toHaveScreenshot(scenario.file);
+      await expect(page.locator('#sheet')).toHaveScreenshot(scenario.file);
     });
   }
 });
 
 async function loadDeterministicDraft(
-  frame: FrameLocatorLike,
+  page: Page,
   type: (typeof scenarios)[number]['type'],
   theme: (typeof scenarios)[number]['theme']
 ) {
   // 注意：locator.evaluate 回调第一参数是 DOM 元素，传参对象在第二参数
   // （M2 起误用 ({ type, theme }) => 解构 body 元素导致注入从未生效，
   //  基线长期录的是同一状态；M5 修复并重录，详见 progress.md）
-  await frame.locator('body').evaluate(
+  await page.locator('body').evaluate(
     (_body, { type, theme }) => {
       const bridge = (window as Window & {
         __WULIAO_STUDIO__?: {
@@ -101,30 +88,7 @@ async function loadDeterministicDraft(
   );
 }
 
-async function login(page: Page, email: string, password: string) {
-  await page.goto('/login');
-
-  const acceptAll = page.getByRole('button', { name: 'Accept all' });
-  if (await acceptAll.isVisible().catch(() => false)) {
-    await acceptAll.click();
-  }
-
-  const emailInput = page.locator('input[type="email"], input[name="email"]').first();
-  await emailInput.waitFor({ state: 'visible', timeout: 30000 });
-  await emailInput.fill(email);
-  await page.locator('input[type="password"]').first().fill(password);
-  await page.getByRole('button', { name: /log in/i }).click();
-  await page.waitForURL('**/studio', { timeout: 30000 });
-}
-
-async function getLegacyFrame(page: Page) {
-  const iframe = page.frameLocator('iframe[title="物料工坊 legacy studio"]');
-  await expect(page.locator('iframe[title="物料工坊 legacy studio"]')).toBeVisible();
-  await expect(iframe.locator('#sheet')).toBeVisible();
-  return iframe;
-}
-
-async function applyDeterministicRuntime(page: Page, frame: FrameLocatorLike) {
+async function applyDeterministicRuntime(page: Page) {
   await page.addStyleTag({
     content: `
       *, *::before, *::after {
@@ -135,7 +99,7 @@ async function applyDeterministicRuntime(page: Page, frame: FrameLocatorLike) {
     `,
   });
 
-  await frame.locator('body').evaluate(() => {
+  await page.locator('body').evaluate(() => {
     const FIXED_NOW = 1766275200000;
     Date.now = () => FIXED_NOW;
 
@@ -151,6 +115,20 @@ async function applyDeterministicRuntime(page: Page, frame: FrameLocatorLike) {
         animation: none !important;
         transition: none !important;
         scroll-behavior: auto !important;
+      }
+      /* 基线录制于 iframe 内（画布 CSS 宽 672px）；直开 legacy 页时
+         min(100%,760px) 会取 760px。钉回录制宽度，保证逐像素可比。 */
+      #sheet {
+        width: 672px !important;
+      }
+      /* 直开页时画布 950.4px 高的取整方向与 iframe 不同，最后一行会露出
+         wrap 背景与投影（录制时为纯白）。中和成与录制一致的纯白，
+         0–949 行本来就是逐像素一致的印刷稿内容。 */
+      #sheet {
+        box-shadow: none !important;
+      }
+      .canvas-wrap {
+        background: #fff !important;
       }
     `;
     document.head.appendChild(style);
@@ -175,5 +153,3 @@ async function waitForStableCanvas(canvas: Locator) {
     )
     .toMatch(/\d/);
 }
-
-type FrameLocatorLike = ReturnType<Page['frameLocator']>;
