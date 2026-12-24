@@ -89,7 +89,8 @@ jobs:
           : "${PLAYWRIGHT_LOGIN_EMAIL:?请配置演示登录邮箱}"
           : "${PLAYWRIGHT_LOGIN_PASSWORD:?请配置演示登录密码}"
           if [ "$RUNNER_OS" = Linux ]; then
-            WULIAO_E2E_SIGNUP=true npx playwright test tests/e2e tests/visual/legacy-bridge.spec.ts
+            PLAYWRIGHT_DATABASE_URL="$DATABASE_URL" WULIAO_E2E_SIGNUP=true \
+              npx playwright test tests/e2e tests/visual/legacy-bridge.spec.ts
           else
             npx playwright test tests/visual
           fi

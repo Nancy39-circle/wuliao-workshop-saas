@@ -8,6 +8,7 @@
 // 若复用的 dev server 未带该 env，则经 DB 解锁 isEmailVerified 后改走 login（不赌环境）。
 import { execSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
+import { PrismaClient } from '@prisma/client';
 
 const RUN = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
 const PASSWORD = 'M6Teams!2026';
@@ -37,8 +38,28 @@ async function login(page: Page, email: string, password: string) {
   await page.waitForURL('**/studio', { timeout: 30000 });
 }
 
-// 邮箱验证兜底：直连 dev 数据库把账号标记为已验证（仅测试环境可用）
-function forceEmailVerified(email: string) {
+// 邮箱验证兜底：优先使用显式配置的本机测试库，否则使用 Wasp 开发容器。
+async function forceEmailVerified(email: string) {
+  const databaseUrl = process.env.PLAYWRIGHT_DATABASE_URL;
+  if (databaseUrl) {
+    const url = new URL(databaseUrl);
+    if (url.protocol !== 'postgresql:' || url.hostname !== '127.0.0.1') {
+      throw new Error('PLAYWRIGHT_DATABASE_URL 必须指向本机 PostgreSQL 测试库');
+    }
+    const prisma = new PrismaClient({ datasourceUrl: databaseUrl });
+    try {
+      const updated = await prisma.$executeRaw`
+        UPDATE "AuthIdentity"
+        SET "providerData" = jsonb_set("providerData"::jsonb, '{isEmailVerified}', 'true'::jsonb)::text
+        WHERE "providerName" = 'email' AND "providerUserId" = ${email}
+      `;
+      expect(updated, '只更新本次注册的测试账号').toBe(1);
+    } finally {
+      await prisma.$disconnect();
+    }
+    return;
+  }
+
   const container = execSync(
     "docker ps --format '{{.Names}}' | grep '^wasp-dev-db' | head -1",
   )
@@ -87,7 +108,7 @@ async function signup(page: Page, email: string, password: string) {
       .isVisible()
       .catch(() => false);
     if (needsVerification) {
-      forceEmailVerified(email);
+      await forceEmailVerified(email);
       await login(page, email, password);
       return;
     }
