@@ -218,7 +218,10 @@ test.describe('M6 多租户双账号交叉验证', () => {
         const raw = window.localStorage.getItem('wasp:sessionId');
         return raw ? (JSON.parse(raw) as string) : null;
       });
-      const response = await page.request.get(`http://127.0.0.1:3001${downloadPath}`, {
+      const apiPort = Number(process.env.PLAYWRIGHT_API_PORT ?? 3001);
+      expect(Number.isInteger(apiPort) && apiPort >= 1 && apiPort <= 65535).toBe(true);
+      const response = await page.request.get(`http://127.0.0.1:${apiPort}${downloadPath}`, {
+        maxRedirects: 0,
         headers: { Authorization: `Bearer ${sessionId}` },
       });
       return response.status();
