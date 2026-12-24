@@ -1,2 +1,1 @@
-export const DocsUrl = "https://docs.opensaas.sh";
-export const BlogUrl = "https://docs.opensaas.sh/blog";
+export const GitHubUrl = "https://github.com/Nancy39-circle/wuliao-workshop-saas";

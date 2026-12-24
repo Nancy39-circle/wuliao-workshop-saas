@@ -4,7 +4,6 @@ import type { MiddlewareConfigFn } from "wasp/server";
 import type { PaymentsWebhook } from "wasp/server/api";
 import type { PaymentPlan } from "./plans";
 import { stripePaymentProcessor } from "./stripe/paymentProcessor";
-
 export interface CreateCheckoutSessionArgs {
   userId: User["id"];
   userEmail: NonNullable<User["email"]>;
@@ -25,7 +24,7 @@ export type CheckoutSession =
   | { kind: "redirect"; id: string; url: string }
   | { kind: "inPage"; id: string };
 
-export type PaymentProcessorId = "stripe" | "lemonsqueezy" | "polar" | "paddle";
+export type PaymentProcessorId = "stripe";
 
 export interface PaymentProcessor {
   id: PaymentProcessorId;
@@ -40,13 +39,5 @@ export interface PaymentProcessor {
   fetchTotalRevenue: () => Promise<number>;
 }
 
-/**
- * Choose which payment processor you'd like to use, then delete the
- * other payment processor code that you're not using  from `/src/payment`
- *
- * Make sure to choose the same payment processor in `src/payment/paymentProcessorClient.ts`.
- */
+// 收费走 Stripe（模板说明：选定网关后删除未用的其它网关代码，见 /src/payment）。
 export const paymentProcessor: PaymentProcessor = stripePaymentProcessor;
-// export const paymentProcessor: PaymentProcessor = lemonSqueezyPaymentProcessor;
-// export const paymentProcessor: PaymentProcessor = polarPaymentProcessor;
-// export const paymentProcessor: PaymentProcessor = paddlePaymentProcessor;

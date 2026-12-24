@@ -46,8 +46,7 @@ if [ "${SKIP_BUILD:-0}" != "1" ]; then
   stage "4/4 生产构建（Wasp + Vite + server bundle）"
   wasp build || fail "Wasp 生产构建未通过"
   REACT_APP_API_URL=http://localhost:3001 \
-    REACT_APP_PADDLE_CLIENT_TOKEN=test_placeholder \
-    REACT_APP_PADDLE_SANDBOX_MODE=true npx vite build || fail "客户端生产构建未通过"
+    REACT_APP_API_URL=http://localhost:3001 npx vite build || fail "客户端生产构建未通过"
   npm --prefix .wasp/out/server run bundle || fail "服务端 bundle 未通过"
   ok "生产构建通过"
 else

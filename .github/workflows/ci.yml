@@ -23,8 +23,6 @@ jobs:
       - name: 前后端生产构建
         env:
           REACT_APP_API_URL: http://localhost:3001
-          REACT_APP_PADDLE_CLIENT_TOKEN: test_placeholder
-          REACT_APP_PADDLE_SANDBOX_MODE: 'true'
         run: |
           wasp build
           npx vite build

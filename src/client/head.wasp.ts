@@ -3,28 +3,12 @@ import { type App } from "@wasp.sh/spec";
 export const head: App["head"] = [
   "<link rel='icon' href='/favicon.ico' />",
 
-  "<meta name='description' content='Your apps main description and features.' />",
-  "<meta name='author' content='Your (App) Name' />",
-  "<meta name='keywords' content='saas, solution, product, app, service' />",
+  "<meta name='description' content='物料工坊——面向活动主办方的物料生成器：粘贴名单，一键排版胸牌、座位卡与嘉宾证，导出可交付打印的 PDF / PNG。' />",
+  "<meta name='author' content='物料工坊' />",
+  "<meta name='keywords' content='胸牌, 座位卡, 嘉宾证, 活动物料, A4 排版, 打印' />",
 
   "<meta property='og:type' content='website' />",
-  "<meta property='og:title' content='Your Open SaaS App' />",
-  "<meta property='og:site_name' content='Your Open SaaS App' />",
-  "<meta property='og:url' content='https://your-saas-app.com' />",
-  "<meta property='og:description' content='Your apps main description and features.' />",
-  "<meta property='og:image' content='https://your-saas-app.com/public-banner.webp' />",
-  "<meta name='twitter:image' content='https://your-saas-app.com/public-banner.webp' />",
-  "<meta name='twitter:image:width' content='800' />",
-  "<meta name='twitter:image:height' content='400' />",
-  "<meta name='twitter:card' content='summary_large_image' />",
-  // TODO: You can put your Plausible analytics scripts below (https://docs.opensaas.sh/guides/analytics/):
-  // NOTE: Plausible does not use Cookies, so you can simply add the scripts here.
-  // Google, on the other hand, does, so you must instead add the script dynamically
-  // via the Cookie Consent component after the user clicks the "Accept" cookies button.
-  ...(process.env.REACT_APP_WULIAO_LOCAL_DEMO === "true"
-    ? []
-    : [
-        "<script async data-domain='<your-site-id>' src='https://plausible.io/js/script.js'></script>", // for production
-        "<script async data-domain='<your-site-id>' src='https://plausible.io/js/script.local.js'></script>", // for development
-      ]),
+  "<meta property='og:title' content='物料工坊' />",
+  "<meta property='og:site_name' content='物料工坊' />",
+  "<meta property='og:description' content='粘贴嘉宾名单，自动排版 A4，导出可打印的胸牌 / 座位卡 / 嘉宾证。' />",
 ];

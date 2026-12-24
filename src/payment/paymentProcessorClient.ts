@@ -10,11 +10,6 @@ export interface PaymentProcessorClient {
   openCheckout: (session: CheckoutSession) => Promise<void>;
 }
 
-/**
- * Choose the same payment processor as in `src/payment/paymentProcessor.ts`.
- */
+// 与 src/payment/paymentProcessor.ts 一致：Stripe。
 export const paymentProcessorClient: PaymentProcessorClient =
   stripePaymentProcessorClient;
-// export const paymentProcessorClient: PaymentProcessorClient = lemonSqueezyPaymentProcessorClient;
-// export const paymentProcessorClient: PaymentProcessorClient = polarPaymentProcessorClient;
-// export const paymentProcessorClient: PaymentProcessorClient = paddlePaymentProcessorClient;

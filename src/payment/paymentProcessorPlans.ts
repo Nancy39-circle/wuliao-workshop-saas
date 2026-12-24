@@ -27,7 +27,7 @@ export function getPaymentProcessorPlanId(paymentPlan: PaymentPlan): string {
  * Returns Open SaaS `PaymentPlanId` for some payment provider's plan ID.
  *
  * Different payment providers track plan ID in different ways.
- * e.g. Stripe price ID, Polar product ID...
+ * e.g. Stripe price ID...
  */
 export function getPaymentPlanIdByPaymentProcessorPlanId(
   paymentProcessorPlanId: string,

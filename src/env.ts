@@ -2,9 +2,6 @@ import { defineEnvValidationSchema } from "wasp/env";
 
 import * as z from "zod";
 import { authEnvSchema } from "./auth/env";
-import { lemonSqueezyEnvSchema } from "./payment/lemonSqueezy/env";
-import { paddleClientEnvSchema, paddleEnvSchema } from "./payment/paddle/env";
-import { polarEnvSchema } from "./payment/polar/env";
 import { stripeEnvSchema } from "./payment/stripe/env";
 
 // Wasp merges this schema with its built-in env var validations and uses it
@@ -14,9 +11,6 @@ import { stripeEnvSchema } from "./payment/stripe/env";
 //
 const integrationEnvSchema = z.object({
   ...stripeEnvSchema.shape,
-  ...lemonSqueezyEnvSchema.shape,
-  ...polarEnvSchema.shape,
-  ...paddleEnvSchema.shape,
 });
 
 function addIntegrationIssues(schema: z.ZodObject, input: unknown, ctx: z.RefinementCtx) {
@@ -37,11 +31,7 @@ export const serverEnvValidationSchema = defineEnvValidationSchema(
   }),
 );
 
-// Vite supplies this flag only for the static Docker demo client build.
+// Vite client 不需要支付网关密钥（Stripe 走服务端会话）。
 export const clientEnvValidationSchema = defineEnvValidationSchema(
-  paddleClientEnvSchema.partial().superRefine((env, ctx) => {
-    if (import.meta.env?.REACT_APP_WULIAO_LOCAL_DEMO !== "true") {
-      addIntegrationIssues(paddleClientEnvSchema, env, ctx);
-    }
-  }),
+  z.object({}),
 );

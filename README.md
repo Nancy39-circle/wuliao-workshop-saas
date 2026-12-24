@@ -51,7 +51,7 @@ bash scripts/dev-up.sh
 | 全量流水线 | `bash scripts/ci.sh`（typecheck + 单测 + playwright + build；分段跳过见脚本头注释） |
 | 演示脚本 | `node scripts/demo.mjs`（`API_BASE` 指向 :8080 可打 Compose 栈） |
 | 种子重放 | `wasp db seed`（幂等） |
-| 生产构建 | `wasp build` + `REACT_APP_API_URL=<入口> REACT_APP_PADDLE_CLIENT_TOKEN=test_placeholder REACT_APP_PADDLE_SANDBOX_MODE=true npx vite build` |
+| 生产构建 | `wasp build` + `REACT_APP_API_URL=<入口> npx vite build` |
 
 注意：
 - **`wasp build` 会清空 `.wasp/out/`，不能与运行中的 `wasp start` 并存**（会杀死 dev server）——跑构建前先停 dev server；`scripts/ci.sh` 的构建段同理。
