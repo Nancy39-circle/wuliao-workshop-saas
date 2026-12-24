@@ -1,7 +1,8 @@
-// M6 团队管理页：成员列表（邮箱/角色/加入时间）、owner 添加成员/改角色/移除、
-// 非 owner 只读；席位用量与套餐档位展示；升级入口指向 /pricing。
+// M6 团队管理页（前端一体化改版）：成员列表、owner 添加成员/改角色/移除、非 owner 只读；
+// 席位与套餐用量展示。团队上下文复用 App 外层 context：顶栏与页面切换团队即时生效，不整页刷新。
 import { useState } from 'react';
-import { ArrowLeft, LoaderCircle, LogOut, UserPlus, Users } from 'lucide-react';
+import { Link } from 'react-router';
+import { useOutletContext } from 'react-router';
 import {
   addTeamMember,
   getTeamMembers,
@@ -14,28 +15,9 @@ import {
 import { useAuth } from 'wasp/client/auth';
 import { routes } from 'wasp/client/router';
 
-import { Alert, AlertDescription } from '../client/components/ui/alert';
-import { Button } from '../client/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '../client/components/ui/card';
-import { Input } from '../client/components/ui/input';
-import { Label } from '../client/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../client/components/ui/select';
-import { Separator } from '../client/components/ui/separator';
 import { PLAN_LABELS, TeamPlanTier } from './quota';
 import { ROLE_LABELS, TeamRole, type TeamRole as TeamRoleType } from './roles';
-import { useCurrentTeam } from './useCurrentTeam';
+import type { ProductTeamContext } from './useCurrentTeam';
 
 type TeamMemberRow = {
   membershipId: string;
@@ -44,12 +26,6 @@ type TeamMemberRow = {
   username: string | null;
   role: string;
   joinedAt: string;
-};
-
-const ROLE_BADGE_CLASS: Record<string, string> = {
-  owner: 'bg-violet-50 text-violet-700',
-  editor: 'bg-sky-50 text-sky-700',
-  viewer: 'bg-slate-100 text-slate-600',
 };
 
 function roleLabel(role: string): string {
@@ -66,8 +42,8 @@ function formatTime(iso: string): string {
 
 export function TeamPage() {
   const { data: user } = useAuth();
-  const { teams, currentTeam, setCurrentTeam, isLoading: isTeamsLoading } = useCurrentTeam();
-  const [actionError, setActionError] = useState('');
+  const { teams, currentTeam, setCurrentTeam, isTeamLoading, isTeamError, refetchTeams } =
+    useOutletContext<ProductTeamContext>();
 
   const { data: members, isLoading: isMembersLoading, refetch: refetchMembers } =
     useQuery(getTeamMembers, currentTeam ? { teamId: currentTeam.teamId } : undefined);
@@ -80,6 +56,7 @@ export function TeamPage() {
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<string>(TeamRole.Viewer);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   const isOwner = currentTeam?.role === TeamRole.Owner;
   const quota = currentTeam?.quota;
@@ -117,186 +94,141 @@ export function TeamPage() {
     }
   }
 
-  if (isTeamsLoading) {
+  if (isTeamLoading) {
+    return <p className="wl-page-state" role="status">正在加载团队…</p>;
+  }
+
+  if (isTeamError) {
     return (
-      <div className='text-muted-foreground flex items-center gap-2 py-16 text-sm'>
-        <LoaderCircle className='h-4 w-4 animate-spin' />
-        正在加载团队…
+      <div className="wl-page-state wl-state-error" role="alert">
+        暂时无法读取团队。 <button type="button" onClick={() => void refetchTeams()}>重试</button>
       </div>
     );
   }
 
   if (!currentTeam) {
     return (
-      <div className='py-10 lg:mt-10'>
-        <div className='mx-auto max-w-3xl px-6 lg:px-8'>
-          <Alert>
-            <AlertDescription>还没有可用团队，请刷新页面或重新登录。</AlertDescription>
-          </Alert>
-        </div>
-      </div>
+      <p className="wl-page-state">还没有可用团队，请刷新页面或重新登录。</p>
     );
   }
 
   return (
-    <div className='py-10 lg:mt-10'>
-      <div className='mx-auto max-w-5xl space-y-6 px-6 lg:px-8'>
-        <div className='space-y-3'>
-          <Button asChild variant='ghost' size='sm' className='text-muted-foreground -ml-2'>
-            <a href={routes.StudioRoute.to}>
-              <ArrowLeft className='mr-1 h-4 w-4' />
-              返回工作台
-            </a>
-          </Button>
-          <div className='flex flex-wrap items-center gap-3'>
-            <h1 className='text-foreground text-4xl font-bold tracking-tight sm:text-5xl'>
-              团队管理
-            </h1>
-            <span className='inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700'>
-              {PLAN_LABELS[(quota?.planTier ?? TeamPlanTier.Free) as TeamPlanTier]} 档
-            </span>
-          </div>
-          <p className='text-muted-foreground mt-3 max-w-3xl text-base leading-7 sm:text-lg'>
-            团队是数据隔离边界：草稿、导出历史与产物仅团队成员可见。
-            {isOwner ? '你是所有者，可以管理成员与角色。' : '你是团队成员，以下为只读视图。'}
-          </p>
+    <div className="wl-page" aria-label="团队管理">
+      <header className="wl-page-head">
+        <h1>团队管理</h1>
+        <p>
+          团队是数据隔离边界：草稿、导出历史与产物仅团队成员可见。
+          {isOwner ? '你是所有者，可以管理成员与角色。' : '你是团队成员，以下为只读视图。'}
+        </p>
+      </header>
+
+      {actionError && <p className="wl-page-error" role="alert">{actionError}</p>}
+
+      <section className="wl-panel" aria-label={currentTeam.name}>
+        <div className="wl-panel-head">
+          <h2>{currentTeam.name}</h2>
+          <span className="wl-page-meta">
+            {PLAN_LABELS[(quota?.planTier ?? TeamPlanTier.Free) as TeamPlanTier]} 档 ·
+            席位 {quota?.usage.seats ?? 0}/{quota?.limits.seats ?? '-'} ·
+            草稿 {quota?.usage.drafts ?? 0}/{quota?.limits.drafts ?? '-'} ·
+            本月导出 {quota?.usage.monthlyExports ?? 0}/{quota?.limits.monthlyExports ?? '-'}
+            {quota?.planTier === TeamPlanTier.Free && (
+              <> · <a href={routes.PricingPageRoute.to}>升级 Pro</a></>
+            )}
+          </span>
         </div>
-
-        {actionError && (
-          <Alert variant='destructive'>
-            <AlertDescription>{actionError}</AlertDescription>
-          </Alert>
-        )}
-
-        <Card className='border-border/70 bg-card/80 overflow-hidden shadow-lg backdrop-blur'>
-          <CardHeader className='pb-4'>
-            <CardTitle className='flex items-center gap-2'>
-              <Users className='h-4 w-4' />
-              {currentTeam.name}
-            </CardTitle>
-            <CardDescription>
-              席位 {quota?.usage.seats ?? 0}/{quota?.limits.seats ?? '-'} ·
-              草稿 {quota?.usage.drafts ?? 0}/{quota?.limits.drafts ?? '-'} ·
-              本月导出 {quota?.usage.monthlyExports ?? 0}/{quota?.limits.monthlyExports ?? '-'}
-              {quota?.planTier === TeamPlanTier.Free && (
-                <>
-                  {' · '}
-                  <a className='text-primary underline underline-offset-2' href={routes.PricingPageRoute.to}>
-                    升级 Pro
-                  </a>
-                </>
-              )}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className='space-y-4'>
-            {teams.length > 1 && (
-              <div className='flex flex-wrap items-center gap-2 text-sm'>
-                <span className='text-muted-foreground'>切换团队：</span>
-                {teams.map((team) => (
-                  <Button
-                    key={team.teamId}
-                    size='sm'
-                    variant={team.teamId === currentTeam.teamId ? 'default' : 'outline'}
-                    onClick={() => setCurrentTeam(team.teamId)}
-                  >
-                    {team.name}
-                  </Button>
-                ))}
-              </div>
-            )}
-
-            {isOwner && (
-              <>
-                <Separator />
-                <div className='grid gap-3 md:grid-cols-[1fr_180px_auto] md:items-end'>
-                  <div className='space-y-1.5'>
-                    <Label htmlFor='invite-email'>添加成员（对方需已注册）</Label>
-                    <Input
-                      id='invite-email'
-                      type='email'
-                      placeholder='member@example.com'
-                      value={inviteEmail}
-                      onChange={(e) => setInviteEmail(e.target.value)}
-                    />
-                  </div>
-                  <div className='space-y-1.5'>
-                    <Label>角色</Label>
-                    <Select value={inviteRole} onValueChange={setInviteRole}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={TeamRole.Editor}>编辑者：可编辑草稿并导出</SelectItem>
-                        <SelectItem value={TeamRole.Viewer}>只读成员：仅可查看与下载</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button disabled={isSubmitting || !inviteEmail.trim()} onClick={() => void handleInvite()}>
-                    {isSubmitting ? (
-                      <LoaderCircle className='mr-2 h-4 w-4 animate-spin' />
-                    ) : (
-                      <UserPlus className='mr-2 h-4 w-4' />
-                    )}
-                    添加
-                  </Button>
-                </div>
-              </>
-            )}
-
-            <div className='divide-y divide-border rounded-lg border'>
-              {isMembersLoading ? (
-                <div className='text-muted-foreground flex items-center gap-2 px-4 py-6 text-sm'>
-                  <LoaderCircle className='h-4 w-4 animate-spin' />
-                  正在加载成员…
-                </div>
-              ) : (
-                (members ?? []).map((member) => (
-                  <MemberRow
-                    key={member.membershipId}
-                    member={member}
-                    isSelf={member.userId === user?.id}
-                    isOwner={isOwner}
-                    onChangeRole={(role) =>
-                      void runTeamAction(() =>
-                        updateRoleAction({
-                          teamId: currentTeam.teamId,
-                          membershipId: member.membershipId,
-                          role: role as 'editor' | 'viewer',
-                        }),
-                      )
-                    }
-                    onRemove={() =>
-                      void runTeamAction(() =>
-                        removeMemberAction({
-                          teamId: currentTeam.teamId,
-                          membershipId: member.membershipId,
-                        }),
-                      )
-                    }
-                  />
-                ))
-              )}
+        <div className="wl-panel-body">
+          {teams.length > 1 && (
+            <div className="wl-team-switch">
+              <span>切换团队：</span>
+              {teams.map((team) => (
+                <button
+                  key={team.teamId}
+                  type="button"
+                  className={team.teamId === currentTeam.teamId ? 'wl-active' : undefined}
+                  onClick={() => setCurrentTeam(team.teamId)}
+                >
+                  {team.name}
+                </button>
+              ))}
             </div>
-          </CardContent>
-        </Card>
+          )}
 
-        {!isOwner && (
-          <div className='flex justify-end'>
-            <Button
-              variant='outline'
-              onClick={() =>
-                void runTeamAction(async () => {
-                  await leaveTeamAction({ teamId: currentTeam.teamId });
-                  window.location.href = routes.StudioRoute.to;
-                })
-              }
+          {isOwner && (
+            <form
+              className="wl-team-invite"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleInvite();
+              }}
             >
-              <LogOut className='mr-2 h-4 w-4' />
-              退出该团队
-            </Button>
-          </div>
-        )}
-      </div>
+              <label htmlFor="invite-email">添加成员（对方需已注册）</label>
+              <input
+                id="invite-email"
+                type="email"
+                placeholder="member@example.com"
+                value={inviteEmail}
+                onChange={(event) => setInviteEmail(event.target.value)}
+              />
+              <label htmlFor="invite-role">角色</label>
+              <select id="invite-role" value={inviteRole} onChange={(event) => setInviteRole(event.target.value)}>
+                <option value={TeamRole.Editor}>编辑者：可编辑草稿并导出</option>
+                <option value={TeamRole.Viewer}>只读成员：仅可查看与下载</option>
+              </select>
+              <button type="submit" className="wl-primary" disabled={isSubmitting || !inviteEmail.trim()}>添加</button>
+            </form>
+          )}
+
+          <ul className="wl-member-list">
+            {isMembersLoading ? (
+              <li className="wl-state" role="status">正在加载成员…</li>
+            ) : (
+              (members ?? []).map((member) => (
+                <MemberRow
+                  key={member.membershipId}
+                  member={member}
+                  isSelf={member.userId === user?.id}
+                  isOwner={isOwner}
+                  onChangeRole={(role) =>
+                    void runTeamAction(() =>
+                      updateRoleAction({
+                        teamId: currentTeam.teamId,
+                        membershipId: member.membershipId,
+                        role: role as 'editor' | 'viewer',
+                      }),
+                    )
+                  }
+                  onRemove={() =>
+                    void runTeamAction(() =>
+                      removeMemberAction({
+                        teamId: currentTeam.teamId,
+                        membershipId: member.membershipId,
+                      }),
+                    )
+                  }
+                />
+              ))
+            )}
+          </ul>
+        </div>
+      </section>
+
+      {!isOwner && (
+        <p className="wl-page-note-actions">
+          <button
+            type="button"
+            onClick={() =>
+              void runTeamAction(async () => {
+                await leaveTeamAction({ teamId: currentTeam.teamId });
+                window.location.href = routes.StudioRoute.to;
+              })
+            }
+          >
+            退出该团队
+          </button>
+          <Link to={routes.StudioRoute.to}>← 回工作台</Link>
+        </p>
+      )}
     </div>
   );
 }
@@ -317,48 +249,27 @@ function MemberRow({
   const isTeamOwner = member.role === TeamRole.Owner;
 
   return (
-    <div className='grid gap-3 px-4 py-3 md:grid-cols-[1.4fr_1fr_1fr] md:items-center'>
-      <div className='min-w-0'>
-        <p className='truncate text-sm font-medium'>
-          {displayName(member)}
-          {isSelf && <span className='text-muted-foreground ml-1 text-xs'>（你）</span>}
-        </p>
-        <p className='text-muted-foreground text-xs'>加入于 {formatTime(member.joinedAt)}</p>
+    <li className="wl-member-row">
+      <div className="wl-member-id">
+        <strong>{displayName(member)}{isSelf && <small>（你）</small>}</strong>
+        <span>加入于 {formatTime(member.joinedAt)}</span>
       </div>
-      <div>
-        <span
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-            ROLE_BADGE_CLASS[member.role] ?? 'bg-slate-100 text-slate-600'
-          }`}
-        >
-          {roleLabel(member.role)}
-        </span>
-      </div>
-      <div className='flex items-center gap-2 md:justify-end'>
+      <span className={`wl-badge ${member.role === 'viewer' ? 'wl-badge-pending' : member.role === 'owner' ? 'wl-badge-done' : 'wl-badge-info'}`}>
+        {roleLabel(member.role)}
+      </span>
+      <div className="wl-member-actions">
         {isOwner && !isTeamOwner && !isSelf && (
           <>
-            <Select
-              value={member.role}
-              onValueChange={(value) => onChangeRole(value)}
-            >
-              <SelectTrigger className='h-8 w-[130px]'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={TeamRole.Editor}>编辑者</SelectItem>
-                <SelectItem value={TeamRole.Viewer}>只读成员</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button size='sm' variant='outline' onClick={onRemove}>
-              移除
-            </Button>
+            <select value={member.role} aria-label={`${displayName(member)} 的角色`} onChange={(event) => onChangeRole(event.target.value)}>
+              <option value={TeamRole.Editor}>编辑者</option>
+              <option value={TeamRole.Viewer}>只读成员</option>
+            </select>
+            <button type="button" onClick={onRemove}>移除</button>
           </>
         )}
-        {isOwner && isTeamOwner && (
-          <span className='text-muted-foreground text-xs'>团队所有者</span>
-        )}
-        {!isOwner && <span className='text-muted-foreground text-xs'>—</span>}
+        {isOwner && isTeamOwner && <span>团队所有者</span>}
+        {!isOwner && <span aria-hidden="true">—</span>}
       </div>
-    </div>
+    </li>
   );
 }

@@ -61,7 +61,7 @@ export async function runExportToFile(args: {
   let pendingWrite: Promise<void> | undefined;
   try {
     const result = await withTimeout(getExportTimeoutMs(), '导出', async (signal) => {
-      async function stage(buffer: Buffer) {
+      async function stage(buffer: Buffer | Uint8Array) {
         signal.throwIfAborted();
         pendingWrite = writeFile(tempPath, buffer, { signal });
         await pendingWrite;

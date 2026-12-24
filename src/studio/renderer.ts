@@ -2,7 +2,7 @@ import type { CardRecord, MaterialType, StudioDraftData, ThemeDefinition } from 
 import { A4_SIZE, computeLayoutForType } from './layout';
 import qrcode from './qrcodeVendor.js';
 
-type RendererState = Pick<StudioDraftData, 'type' | 'event' | 'sub' | 'date' | 'showOrg' | 'showTitle' | 'showSeat' | 'showQR' | 'fields'>;
+export type RendererState = Pick<StudioDraftData, 'type' | 'event' | 'sub' | 'date' | 'showOrg' | 'showTitle' | 'showSeat' | 'showQR' | 'fields'>;
 
 type RenderSheetArgs = {
   ctx: CanvasRenderingContext2D;
@@ -18,7 +18,7 @@ function getTotalPages(cardCount: number, perPage: number): number {
   return Math.max(1, Math.ceil(cardCount / perPage));
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   r = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -29,7 +29,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-function setFont(ctx: CanvasRenderingContext2D, size: number, weight?: number) {
+export function setFont(ctx: CanvasRenderingContext2D, size: number, weight?: number) {
   ctx.font = `${weight || 400} ${size}px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif`;
 }
 
@@ -44,7 +44,7 @@ function fitFont(ctx: CanvasRenderingContext2D, text: string, maxW: number, star
   return s;
 }
 
-function clipText(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
+export function clipText(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
   if (ctx.measureText(text).width <= maxW) return text;
   let t = text;
   while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
@@ -289,7 +289,7 @@ function drawPassFace(ctx: CanvasRenderingContext2D, card: CardRecord, w: number
   ctx.textAlign = 'left';
 }
 
-function drawCard(ctx: CanvasRenderingContext2D, card: CardRecord, x: number, y: number, w: number, h: number, t: ThemeDefinition, state: RendererState) {
+export function drawCard(ctx: CanvasRenderingContext2D, card: CardRecord, x: number, y: number, w: number, h: number, t: ThemeDefinition, state: RendererState) {
   ctx.save();
   ctx.translate(x, y);
   roundRect(ctx, 0, 0, w, h, 2.4);
