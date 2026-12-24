@@ -11,7 +11,9 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   workers: 1,
   reporter: [['list'], ['html', { open: 'never' }]],
-  snapshotPathTemplate: '{testDir}/visual/__screenshots__/{arg}{ext}',
+  snapshotPathTemplate: process.env.PLAYWRIGHT_MACOS_CI === 'true'
+    ? '{testDir}/visual/__screenshots__/github-macos-26-arm64/{arg}{ext}'
+    : '{testDir}/visual/__screenshots__/{arg}{ext}',
   expect: {
     toHaveScreenshot: {
       animations: 'disabled',
