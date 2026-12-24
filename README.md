@@ -83,3 +83,7 @@ scripts/              dev-up / ci / demo / m6-fill-quota
 docker/ + compose     Docker 演示栈（server / web 两目标）
 migrations/           Prisma 迁移（含 M6 多租户 backfill）
 ```
+
+## License
+
+[MIT](LICENSE)
