@@ -65,7 +65,7 @@ bash scripts/dev-up.sh
    - 安装：`git config core.hooksPath .githooks`（dev-up 自动做；新 clone 手动一次）
 2. **GitHub Actions（`.github/workflows/ci.yml`）**：接入远端后自动生效
    - `checks`：脚本语法检查、TypeScript 类型检查、单测及前后端生产构建。
-   - `browser`：Ubuntu 跑团队与 bridge 功能回归，macOS 跑视觉回归（D17）；首次托管运行需核对 runner 与本地字体基线。
+   - `browser`：Ubuntu 跑团队与 bridge 功能回归；GitHub `macos-26` ARM64 运行器使用独立的 `github-macos-26-arm64` 视觉基线，避免与本机基线混用（D17）。两套基线使用相同的零容许差异像素比例；托管失败时归档实际图、基线图和差异图。
    - `production-image`：用全新 Compose 卷构建并启动生产镜像，验证 Studio 名单与三页 A4 PDF 下载。
    - 启用前配置仓库变量 `PLAYWRIGHT_LOGIN_EMAIL` 和仓库 Secret `PLAYWRIGHT_LOGIN_PASSWORD`，与 seed 的演示账号对应。来自 fork 的 PR 默认拿不到 Secret，浏览器检查不会静默跳过。
 3. 托管仓库首次运行通过后，在 `main` 的规则中将 `checks`、两平台 `browser` 和 `production-image` 设为必需检查（名称以 Actions 实际显示为准）。用临时 PR 验证一个必需检查失败时无法合并，修复后再验证可合并。

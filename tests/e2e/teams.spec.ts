@@ -8,6 +8,7 @@
 // 若复用的 dev server 未带该 env，则经 DB 解锁 isEmailVerified 后改走 login（不赌环境）。
 import { execSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
+import { PrismaClient } from '@prisma/client';
 
 const RUN = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
 const PASSWORD = 'M6Teams!2026';
@@ -36,32 +37,46 @@ async function login(page: Page, email: string, password: string) {
   await expect(page.getByLabel('参会人名单')).toBeVisible({ timeout: 30000 });
 }
 
-// 邮箱验证兜底：本地直连 wasp dev 数据库容器；托管 runner 无该容器时
-// 改用 job 提供的 DATABASE_URL 走 Prisma（helpers/force-email-verified.mjs）
-function forceEmailVerified(email: string) {
+// 邮箱验证兜底：优先使用显式配置的本机测试库（CI 传 PLAYWRIGHT_DATABASE_URL），
+// 否则使用本机 Wasp 开发容器。
+async function forceEmailVerified(email: string) {
+  const databaseUrl = process.env.PLAYWRIGHT_DATABASE_URL;
+  if (databaseUrl) {
+    const url = new URL(databaseUrl);
+    if (url.protocol !== 'postgresql:' || url.hostname !== '127.0.0.1') {
+      throw new Error('PLAYWRIGHT_DATABASE_URL 必须指向本机 PostgreSQL 测试库');
+    }
+    const prisma = new PrismaClient({ datasourceUrl: databaseUrl });
+    try {
+      const updated = await prisma.$executeRaw`
+        UPDATE "AuthIdentity"
+        SET "providerData" = jsonb_set("providerData"::jsonb, '{isEmailVerified}', 'true'::jsonb)::text
+        WHERE "providerName" = 'email' AND "providerUserId" = ${email}
+      `;
+      expect(updated, '只更新本次注册的测试账号').toBe(1);
+    } finally {
+      await prisma.$disconnect();
+    }
+    return;
+  }
+
   const container = execSync(
     "docker ps --format '{{.Names}}' | grep '^wasp-dev-db' | head -1",
     { stdio: ['pipe', 'pipe', 'pipe'] },
   )
     .toString()
     .trim();
-  if (container) {
-    const dbUser = execSync(
-      `docker exec ${container} sh -c 'printf %s "$POSTGRES_USER"'`,
-    ).toString();
-    const dbName = execSync(
-      `docker exec ${container} sh -c 'printf %s "$POSTGRES_DB"'`,
-    ).toString();
-    execSync(`docker exec -i ${container} psql -U ${dbUser} -d ${dbName}`, {
-      input: `UPDATE "AuthIdentity" SET "providerData" = jsonb_set("providerData"::jsonb, '{isEmailVerified}', 'true'::jsonb)::text WHERE "providerUserId" = '${email}' AND "providerName" = 'email';`,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
-    return;
+  if (!container) {
+    throw new Error('未找到 wasp dev 数据库容器，且未提供 PLAYWRIGHT_DATABASE_URL');
   }
-  if (!process.env.DATABASE_URL) {
-    throw new Error('未找到 wasp dev 数据库容器，且未提供 DATABASE_URL');
-  }
-  execSync(`node tests/e2e/helpers/force-email-verified.mjs ${email}`, {
+  const dbUser = execSync(
+    `docker exec ${container} sh -c 'printf %s "$POSTGRES_USER"'`,
+  ).toString();
+  const dbName = execSync(
+    `docker exec ${container} sh -c 'printf %s "$POSTGRES_DB"'`,
+  ).toString();
+  execSync(`docker exec -i ${container} psql -U ${dbUser} -d ${dbName}`, {
+    input: `UPDATE "AuthIdentity" SET "providerData" = jsonb_set("providerData"::jsonb, '{isEmailVerified}', 'true'::jsonb)::text WHERE "providerUserId" = '${email}' AND "providerName" = 'email';`,
     stdio: ['pipe', 'pipe', 'pipe'],
   });
 }
@@ -92,7 +107,7 @@ async function signup(page: Page, email: string, password: string) {
       .isVisible()
       .catch(() => false);
     if (needsVerification) {
-      forceEmailVerified(email);
+      await forceEmailVerified(email);
       await login(page, email, password);
       return;
     }
