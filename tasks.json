@@ -1,0 +1,133 @@
+{
+  "project": "物料工坊（活动物料生成器 demo）",
+  "last_updated": "2026-12-24",
+  "current_focus": "SaaS 化 M0–M7 已验收，M7 流水线固化与一键启动经项目负责人确认通过。SaaS 仓库位于 ~/Projects/wuliao-workshop-saas/app。",
+  "tasks": [
+    {
+      "id": "qa-01",
+      "title": "建立 9 张 golden 截图基线",
+      "description": "为 3 类物料 × 3 套主题各导出 1 张 PNG，存入 tests/golden/ 作为排版基线。这是后续一切改动的像素级安全网，必须先于任何渲染代码修改完成。",
+      "status": "done",
+      "priority": "high",
+      "verify": "tests/golden/ 下存在 9 个 PNG；打开 index.html 逐个切换物料与主题，导出 PNG 与基线肉眼一致",
+      "requires_eval": true
+    },
+    {
+      "id": "fix-01",
+      "title": "替换伪二维码为真实可扫编码",
+      "description": "drawQR() 当前用 mulberry32 随机点阵绘制，无法扫描（TD-01）。需引入真实二维码编码能力，并修正「签到二维码」开关在胸牌/座位卡上无效果却无提示的问题。注意：引入依赖须先在 docs/TECH_DECISIONS.md 记录。",
+      "status": "done",
+      "priority": "high",
+      "verify": "用手机扫码嘉宾证上的二维码能正确读出内容；切换到胸牌或座位卡时，界面不再显示无效的二维码开关（或明确置灰并说明）",
+      "requires_eval": true
+    },
+    {
+      "id": "qa-02",
+      "title": "为纯计算层补单元测试",
+      "description": "parseList()、computeLayout()、totalPages()、safeName() 是零 DOM 零 Canvas 的纯函数，最适合先行覆盖（TD-02）。需引入测试框架并覆盖正常路径与至少一个异常路径（如无表头、缺列、空输入）。",
+      "status": "done",
+      "priority": "high",
+      "verify": "存在可执行的测试命令并全部通过；测试用例覆盖空名单、无表头硬映射、超长姓名三种边界",
+      "requires_eval": true
+    },
+    {
+      "id": "fix-02",
+      "title": "名单解析容错与提示",
+      "description": "parseList() 无表头时按固定列序硬映射，列序不符会静默出错；仅映射 4 字段，多余列丢弃无提示（TD-08）。需增加解析成功率校验与明确提示。",
+      "status": "done",
+      "priority": "medium",
+      "verify": "输入一份列序错乱的名单（如 单位,姓名,职位），界面出现明确提示而非静默出错",
+      "requires_eval": false
+    },
+    {
+      "id": "fix-03",
+      "title": "排版参数抽出为可配置",
+      "description": "computeLayout() 中 margin=8、gap=5、footer=10 为硬编码，三类物料共用一套边距（TD-05）。抽出到 TYPES 或独立配置对象，保持现有默认值不变、输出像素级一致。",
+      "status": "done",
+      "priority": "medium",
+      "verify": "与 golden 截图基线逐像素比对无差异；能在代码中为不同物料类型设置不同边距",
+      "requires_eval": true
+    },
+    {
+      "id": "fix-04",
+      "title": "交付单支持完整名单",
+      "description": "renderSpecCanvas() 的名单核对表上限 36 人，大型活动无法完整核对，削弱核对价值（TD-14）。改为多页交付单或附完整名单页。",
+      "status": "done",
+      "priority": "medium",
+      "verify": "载入 100 人名单后导出交付单，所有 100 人均可在交付单中核对到",
+      "requires_eval": true
+    },
+    {
+      "id": "fix-05",
+      "title": "全部导出改打包或加确认",
+      "description": "downloadAll() 用 400ms 间隔连续触发下载，页数多时浏览器可能拦截且失败无提示（TD-09）。",
+      "status": "done",
+      "priority": "low",
+      "verify": "导出 10 页 PNG 时全部文件落盘；或改为单次 ZIP 下载且内容完整",
+      "requires_eval": false
+    },
+    {
+      "id": "infra-01",
+      "title": "初始化 git 仓库",
+      "description": "当前项目不是 git 仓库，导致 progress.md 之外无历史可追溯，commit 流程无法执行。需 git init 并完成首次提交。",
+      "status": "done",
+      "priority": "medium",
+      "verify": "git status 可用；git log --oneline 能看到首次提交",
+      "requires_eval": false
+    },
+    {
+      "id": "fix-06",
+      "title": "切换主题保留自定义主色",
+      "description": "bindEvents() 主题点击回调（L1199–1206）无条件执行 state.accent = THEMES[state.theme].accent，覆盖用户手动选的主色且无提示（TD-04，2026-12-19 产品确认为缺陷）。修复：增加「主色是否被用户修改」标记，已自定义时切主题保留主色，未自定义时跟随主题默认色。",
+      "status": "done",
+      "priority": "high",
+      "verify": "手动把主色改为非默认值→切换任意主题→主色保持自定义值；未改过主色时切换主题→主色跟随该主题默认色",
+      "requires_eval": false
+    },
+    {
+      "id": "feat-01",
+      "title": "名单导入支持 .xlsx 直读",
+      "description": "当前导入仅 readAsText 支持 CSV/TXT（L1161、L1181），.xlsx 需用户先另存（TD-08，2026-12-19 产品确认要补）。需引入 xlsx 解析能力（如 SheetJS），引入前先在 docs/TECH_DECISIONS.md 记录依赖决策。",
+      "status": "done",
+      "priority": "medium",
+      "verify": "直接拖入或选择 .xlsx 文件，名单被正确解析并生成卡片",
+      "requires_eval": true
+    },
+    {
+      "id": "saas-m5",
+      "title": "SaaS 化 M5：服务端导出（Worker/字体/历史/二维码）",
+      "description": "位于 ~/Projects/wuliao-workshop-saas/app。把导出从用户本机打印升级为系统统一出图：Playwright 无头 Chromium 复用 src/studio/renderer（D15），ExportJob 任务表 + 触发/重试，产物本地磁盘 + 鉴权 API 下载（D16），导出历史页，签到二维码配置化占位（D18）；顺手清理 legacy* 死代码（需视觉回归 9/9 保护）。字体本轮不嵌（D17）。",
+      "status": "done",
+      "priority": "high",
+      "verify": "wasp start 后登录 /studio：点「服务端导出」→ /studio/exports 出现记录且状态变 done→下载 PNG/PDF 打开与预览一致（PDF 分页正确）；故意构造失败（如停掉浏览器二进制）→ 状态 failed 且可重试恢复；npx playwright test 视觉回归 9/9 通过；手机扫嘉宾证导出 PDF 的二维码可读出占位 URL",
+      "requires_eval": true
+    },
+    {
+      "id": "saas-m6",
+      "title": "SaaS 化 M6：多租户、角色、配额",
+      "description": "位于 ~/Projects/wuliao-workshop-saas/app。Team/Membership 数据模型 + migration（含存量数据归属 backfill）；三角色权限矩阵（owner/editor/viewer，产品已确认）；草稿与导出全链路改 teamId 隔离（含下载 API）；Free/Pro 三维配额（席位 3/10、草稿 5/200、月导出 10/300，用户级订阅联动：owner 订阅状态决定团队档位）；团队管理页与团队切换；e2e 双账号交叉越权验证。",
+      "status": "done",
+      "priority": "high",
+      "verify": "双账号交叉验证（e2e 自动 + 手工）：① 团队 A viewer 的 B 账号在 /studio 与 /studio/exports 导出/保存按钮禁用且带只读提示；② 团队 B 的 C 账号访问团队 A 的导出下载 URL 返回 404；③ /team 页 owner 可添加成员/改角色/移除，非 owner 无管理入口；④ 席位满（3/3）再添加成员被拒并提示升级；⑤ npx playwright test 全绿（视觉 9 + 团队 e2e 新增）",
+      "requires_eval": true
+    },
+    {
+      "id": "saas-m7",
+      "title": "SaaS 化 M7：流水线固化与一键启动",
+      "description": "位于 ~/Projects/wuliao-workshop-saas/app。本地流水线 scripts/ci.sh + git hooks（提交即阻断，无远端期间的「提交即触发」机制）+ GitHub Actions ci.yml（push/PR 触发；Ubuntu 静态检查/单测/构建/功能回归，macOS 视觉回归；托管运行待验证）；Docker Compose 演示栈（db → seed → app → web，运行时提供本地数据库口令，导出 Worker 含 Chromium）；种子数据 seedDemoData（演示账号/团队/草稿，替代 faker mock 用户）；演示脚本 demo.mjs（登录→导出→下载出实物）；dev-up 一键启动 + env 样例 + README 说明。含 M5 遗留导出 Worker 超时策略（EXPORT_JOB_TIMEOUT_MS 默认 180s）与 vitest 裸跑误收集 playwright spec 修复。",
+      "status": "done",
+      "priority": "high",
+      "verify": "① 故意改坏一个单测 → git commit 被 pre-commit hook 阻断，恢复后可通过；② scripts/ci.sh 全绿（静态检查、Vitest 25 例、Playwright 13 例、前后端构建）；③ 干净 clone 里按 README 一条命令生成本地数据库口令并启动 Compose，localhost:8080 可登录演示账号（种子生效）；④ API_BASE=http://localhost:8080 node scripts/demo.mjs 产出可打开的三页 PDF；⑤ 导出超时路径：临时调小超时→任务 failed 带「导出超时」文案→恢复后 retry 成功",
+      "requires_eval": true
+    },
+    {
+      "id": "saas-frontend-unification",
+      "title": "SaaS 前端一体化：中文登录、原生工作台、统一风格",
+      "description": "按《物料工坊 SaaS 前端一体化 PRD》在 feat/frontend-unification 独立分支推进。先评审中文登录与无嵌入工作台首屏，再迁移全部交互并验收。",
+      "status": "done",
+      "priority": "high",
+      "verify": "先以同尺寸对照原 demo，确认登录、工作台首屏和窄屏布局；最终按 PRD A01–A07 逐项验收，包括生产浏览器下载 3 页 A4 PDF、团队与只读验证、9 张出图基线零像素差异。",
+      "requires_eval": true
+    }
+  ]
+}
