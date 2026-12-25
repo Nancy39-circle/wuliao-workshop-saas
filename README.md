@@ -74,14 +74,16 @@ bash scripts/dev-up.sh
 
 ```
 main.wasp.ts          Wasp 应用入口（路由 / auth / seeds / 各模块 spec）
-src/studio/           物料工坊核心（legacy iframe / 渲染内核 / 草稿 / 服务端导出 / 交付单）
+src/studio/           物料工坊核心（原生工作台 / 渲染内核 / 草稿 / 服务端导出 / 本地导出 / 交付单）
 src/teams/            M6 多租户（Team / Membership / 角色矩阵 / 配额 / 守卫）
+src/auth/ + src/user/ 登录与账户（中文登录页）
+src/payment/          支付（Stripe；演示模式禁用，Free/Pro 配额见 src/teams）
 src/server/scripts/   种子数据（seedDemoData：演示账号 + 团队 + 示例草稿）
-legacy/               Vite 的独立 HTML 入口（排版核心资产，iframe 挂载）
+legacy/               Vite 的独立 HTML 入口（排版核心参考页，测试基线挂载）
 tests/                playwright（visual 基线 + teams e2e）
 scripts/              dev-up / ci / demo / m6-fill-quota
 docker/ + compose     Docker 演示栈（server / web 两目标）
-migrations/           Prisma 迁移（含 M6 多租户 backfill）
+migrations/           Prisma 迁移（含 M6 多租户 backfill、模板示例表清理）
 ```
 
 ## License

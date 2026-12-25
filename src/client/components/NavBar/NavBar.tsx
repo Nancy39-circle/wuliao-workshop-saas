@@ -14,7 +14,6 @@ import { throttleWithTrailingInvocation } from "../../../shared/utils";
 import { UserDropdown } from "../../../user/UserDropdown";
 import { UserMenuItems } from "../../../user/UserMenuItems";
 import { useIsLandingPage } from "../../hooks/useIsLandingPage";
-import logo from "../../static/logo.svg";
 import { cn } from "../../utils";
 import { DarkModeSwitcher } from "../DarkModeSwitcher";
 import { Announcement } from "./Announcement";
@@ -246,13 +245,17 @@ function renderNavigationItems(
 
 function NavLogo({ isScrolled }: { isScrolled: boolean }) {
   return (
-    <img
-      className={cn("rounded-md transition-all duration-500", {
-        "size-8": !isScrolled,
-        "size-7": isScrolled,
-      })}
-      src={logo}
-      alt="Your SaaS App"
-    />
+    <span
+      aria-hidden="true"
+      className={cn(
+        "grid place-items-center rounded-lg bg-gradient-to-br from-indigo-500 to-cyan-400 font-bold text-white",
+        {
+          "size-8 text-lg": !isScrolled,
+          "size-7 text-base": isScrolled,
+        },
+      )}
+    >
+      物
+    </span>
   );
 }
